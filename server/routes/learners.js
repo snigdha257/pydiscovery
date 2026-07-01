@@ -14,6 +14,9 @@ router.get('/:id', optionalAuth, ctrl.getOne);
 // GET    /:id/progress   requires auth — returns curriculum path + knowledge states
 router.get('/:id/progress', isAuthenticated, ctrl.getProgress);
 
+// PATCH  /me/progress   update own knowledge state (module/layer completion, hypothesis accuracy)
+router.patch('/me/progress', isAuthenticated, ctrl.patchProgress);
+
 // PATCH  /:id            requires auth — only self or admin
 router.patch('/:id', isAuthenticated, ctrl.update);
 

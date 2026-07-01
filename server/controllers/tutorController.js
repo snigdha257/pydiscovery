@@ -65,8 +65,21 @@ async function resetSession(req, res, next) {
   } catch (err) { next(err); }
 }
 
+async function checkHypothesis(req, res, next) {
+  try {
+    if (!req.learner) throw new AppError('Authentication required', 401);
+    const { prediction, actualOutput } = req.body;
+    if (typeof prediction !== 'string' || typeof actualOutput !== 'string') {
+      throw new AppError('prediction and actualOutput strings required', 400);
+    }
+    const result = await aiTutor.checkHypothesis(prediction, actualOutput);
+    res.json({ success: true, data: result });
+  } catch (err) { next(err); }
+}
+
 module.exports = {
   exchange,
   getHistory,
   resetSession,
+  checkHypothesis,
 };

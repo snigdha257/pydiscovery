@@ -6,6 +6,9 @@ const ctrl    = require('../controllers/tutorController');
 const { isAuthenticated }  = require('../middleware/auth');
 const { aiTierLimiter }    = require('../middleware/rateLimiter');
 
+// POST /check-hypothesis — LLM-assisted fuzzy comparison of prediction vs actual output
+router.post('/check-hypothesis', isAuthenticated, ctrl.checkHypothesis);
+
 // POST /exchange     — send a Socratic exchange (auth + rate-limit required)
 router.post('/exchange', isAuthenticated, aiTierLimiter, ctrl.exchange);
 

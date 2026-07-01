@@ -11,7 +11,21 @@ const env = require('./config/env');
 const express = require('express');
 const cors    = require('cors');
 const helmet  = require('helmet');
-const mongoSanitize = require('express-mongo-sanitize');
+// Simple inline sanitiser — avoids Node 24 req.query getter-only incompatibility in express-mongo-sanitize v2.x
+const mongoSanitize = (opts) => (req, _res, next) => {
+  const clean = (obj) => {
+    if (!obj || typeof obj !== 'object') return obj;
+    for (const k of Object.keys(obj)) {
+      if (k.includes('$') || k.includes('.')) delete obj[k];
+      else if (typeof obj[k] === 'object') clean(obj[k]);
+    }
+    return obj;
+  };
+  if (req.body) clean(req.body);
+  if (req.params) clean(req.params);
+  // Skip req.query — getter-only in Node 24
+  next();
+};
 const morgan  = require('morgan');
 
 const { connect } = require('./config/db');
@@ -22,6 +36,7 @@ const authRouter     = require('./routes/auth');
 const learnersRouter = require('./routes/learners');
 const modulesRouter  = require('./routes/modules');
 const sandboxRouter  = require('./routes/sandbox');
+const annotationsRouter = require('./routes/annotations');
 const tutorRouter    = require('./routes/tutor');
 const journalRouter  = require('./routes/journal');
 const reviewRouter   = require('./routes/review');
@@ -36,7 +51,7 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
-app.use(mongoSanitize());   // sanitise $ and . from req.body/params/query
+app.use(mongoSanitize());   // sanitise $ and . from req.body/params (NOT query — getter-only)   // sanitise $ and . from req.body/params/query
 app.use(morgan('dev'));
 
 // ── Health check ──────────────────────────────────────────────────────────────
@@ -49,6 +64,7 @@ app.use('/api/auth',     authRouter);
 app.use('/api/learners', learnersRouter);
 app.use('/api/modules',  modulesRouter);
 app.use('/api/sandbox',  sandboxRouter);
+app.use('/api/sandbox/annotations', annotationsRouter);
 app.use('/api/tutor',    tutorRouter);
 app.use('/api/journal',  journalRouter);
 app.use('/api/review',   reviewRouter);

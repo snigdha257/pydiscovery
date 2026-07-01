@@ -84,6 +84,27 @@ async function update(req, res, next) {
   } catch (err) { next(err); }
 }
 
+// ── PATCH /me/progress — update knowledge state for a module/layer completion
+async function patchProgress(req, res, next) {
+  try {
+    const learnerId = req.learner._id.toString();
+    const { moduleId, layerCompleted, hypothesisAccuracy, hypothesisCorrect } = req.body;
+
+    const update = {};
+    if (layerCompleted !== undefined) update['layersCompleted'] = layerCompleted;
+    if (hypothesisAccuracy !== undefined) update['hypothesisAccuracy'] = hypothesisAccuracy;
+    if (hypothesisCorrect !== undefined) update['predictionCorrect'] = hypothesisCorrect;
+
+    const state = await KnowledgeState.findOneAndUpdate(
+      { learner: learnerId, module: moduleId },
+      { $set: { ...update, lastSeen: new Date() }, $setOnInsert: { learner: learnerId, module: moduleId, pLearned: 0, pSlip: 0.1, pGuess: 0.2 } },
+      { new: true, upsert: true, runValidators: true },
+    );
+
+    res.json({ success: true, data: state });
+  } catch (err) { next(err); }
+}
+
 // ── DELETE /:id ───────────────────────────────────────────────────────────────
 async function remove(req, res, next) {
   try {
@@ -105,4 +126,5 @@ module.exports = {
   getProgress,
   update,
   remove,
+  patchProgress,
 };
