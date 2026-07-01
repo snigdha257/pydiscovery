@@ -1,0 +1,40 @@
+{
+  "moduleId": "loops",
+  "tier": 1,
+  "title": "Loops — Repetition, Iteration, and the Illusion of Infinity",
+  "philosophyAnchor": {
+    "thinker": "Zeno of Elea",
+    "work": "Achilles and the Tortoise",
+    "year": 450,
+    "connection": "Zeno's paradox of Achilles and the Tortoise asks how a runner can overtake a head-start requiring infinitely many steps. Python's loops answer this practically: each iteration completes in finite time, yet together they traverse infinite sequences. The paradox dissolves once you see iteration as a process, not a product.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [
+    0,
+    1,
+    2
+  ],
+  "vygotskyZone": {
+    "min": 1,
+    "max": 3
+  },
+  "prerequisiteModules": [
+    "python-basics"
+  ],
+  "estimatedDurationMinutes": {
+    "layer1": 25,
+    "layer2": 40,
+    "layer3": 60
+  },
+  "spacedReviewTriggerDays": 10,
+  "themeVariants": {
+    "turing": "Loop state as Turing machine tape — the iteration pointer and memory cell",
+    "feynman": "Breaking down 'repeat until done' into the smallest possible step a computer can repeat",
+    "darwin": "Iterative refinement as biological evolution — each generation a loop iteration"
+  },
+  "socraticQuestions": [
+    "Why does `while True:` not run forever in some contexts? What makes a loop infinite versus just very long?",
+    "Zeno's tortoise has a head-start but Achilles catches up. Can you construct a loop where the 'tortoise' always stays ahead? What would that look like in code?",
+    "If you could only use `for` loops (no `while`), what kinds of repetition would become difficult or impossible to express?"
+  ]
+}

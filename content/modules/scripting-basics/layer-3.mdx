@@ -1,0 +1,348 @@
+# Layer 3 — scripting-basics
+
+## Philosophical / Historical Connection
+
+Descartes' *Discourse on the Method* (1637) advocates breaking complex problems into "the smallest manageable steps." This is not merely a heuristic — it is a philosophical commitment to *procedural clarity*: that the path from problem to solution should be traceable, that each step should be individually inspectable, and that the whole process should be recoverable. A script is the direct embodiment of this commitment: a program written for a specific purpose, expressible as a sequence of explicit steps, readable by someone who needs to understand what it does.
+
+The key distinction between a script and a program is not size but *purpose*: a script automates a specific task; a program embodies a general architecture. This distinction is blurring in modern practice, but the underlying principle remains: scripts should be readable, traceable, and recoverable. They are the method made executable.
+
+## Real-World Applications
+
+Scripting involves more than writing sequences of commands — it requires thinking about the environment, the user, and error handling:
+
+```python
+#!/usr/bin/env python3
+"""
+Shebang line — tells the OS which interpreter to use.
+#! is not a comment in non-Unix; on Unix it is read by the kernel.
+
+Full shebang examples:
+#!/usr/bin/env python3    — uses PATH to find python3 (portable)
+#!/usr/bin/python3        — uses fixed path (faster, but may be wrong)
+"""
+
+# Command-line argument parsing — beyond sys.argv
+import sys
+import argparse
+from pathlib import Path
+
+def create_parser() -> argparse.ArgumentParser:
+    """Create a full-featured argument parser."""
+    parser = argparse.ArgumentParser(
+        description="Process files in a directory",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  %(prog)s --input data/ --output processed/
+  %(prog)s --input data/ --dry-run
+        """
+    )
+    
+    parser.add_argument(
+        'files',
+        nargs='*',  # Zero or more positional arguments
+        default=[],  # Empty list if none given
+        help='Input files to process'
+    )
+    
+    parser.add_argument(
+        '-i', '--input',
+        type=Path,
+        required=False,
+        help='Input directory'
+    )
+    
+    parser.add_argument(
+        '-o', '--output',
+        type=Path,
+        required=False,
+        help='Output directory'
+    )
+    
+    parser.add_argument(
+        '-n', '--dry-run',
+        action='store_true',
+        help='Show what would be done without doing it'
+    )
+    
+    parser.add_argument(
+        '-v', '--verbose',
+        action='count',
+        default=0,
+        help='Increase verbosity (-v, -vv, -vvv)'
+    )
+    
+    parser.add_argument(
+        '--limit',
+        type=int,
+        default=None,
+        help='Limit number of files to process'
+    )
+    
+    return parser
+
+# Environment variables — configuration without code changes
+import os
+
+def get_config():
+    """Read configuration from environment variables."""
+    return {
+        'db_host': os.environ.get('DB_HOST', 'localhost'),
+        'db_port': int(os.environ.get('DB_PORT', '5432')),
+        'db_name': os.environ.get('DB_NAME', 'mydb'),
+        'debug': os.environ.get('DEBUG', '0') == '1',
+        'log_level': os.environ.get('LOG_LEVEL', 'WARNING'),
+    }
+
+# Safe script execution — running external commands
+import subprocess
+from typing import Optional
+
+def run_command(
+    cmd: list[str],
+    cwd: Optional[Path] = None,
+    timeout: int = 30,
+    capture: bool = True
+) -> subprocess.CompletedProcess:
+    """Run an external command with proper error handling."""
+    try:
+        result = subprocess.run(
+            cmd,
+            cwd=cwd,
+            capture_output=capture,
+            text=True,
+            timeout=timeout,
+            check=True  # Raises CalledProcessError on non-zero exit
+        )
+        return result
+    except subprocess.CalledProcessError as e:
+        print(f"Command failed: {' '.join(cmd)}", file=sys.stderr)
+        print(f"Exit code: {e.returncode}", file=sys.stderr)
+        print(f"stdout: {e.stdout}", file=sys.stderr)
+        print(f"stderr: {e.stderr}", file=sys.stderr)
+        raise
+    except subprocess.TimeoutExpired as e:
+        print(f"Command timed out after {timeout}s: {' '.join(cmd)}", file=sys.stderr)
+        raise
+
+# File processing script — demonstrates real-world scripting patterns
+import shutil
+from pathlib import Path
+
+def process_directory(input_dir: Path, output_dir: Path, dry_run: bool = False, verbose: int = 0):
+    """Process all files in a directory, copying transformed versions to output."""
+    
+    if verbose:
+        print(f"Input:  {input_dir}")
+        print(f"Output: {output_dir}")
+        print(f"Dry run: {dry_run}")
+    
+    # Ensure output exists
+    if not dry_run:
+        output_dir.mkdir(parents=True, exist_ok=True)
+    
+    # Find all files
+    files = list(input_dir.rglob('*'))  # rglob = recursive glob
+    files = [f for f in files if f.is_file()]
+    
+    if verbose:
+        print(f"Found {len(files)} files")
+    
+    for src_path in files:
+        rel_path = src_path.relative_to(input_dir)
+        dest_path = output_dir / rel_path
+        
+        if verbose > 1:
+            print(f"  {rel_path}")
+        
+        if not dry_run:
+            dest_path.parent.mkdir(parents=True, exist_ok=True)
+            # Copy file
+            shutil.copy2(src_path, dest_path)
+        
+        if verbose:
+            print(f"  -> Copied to {dest_path}")
+
+# Entry point pattern — only run when executed directly, not when imported
+def main():
+    parser = create_parser()
+    args = parser.parse_args()
+    
+    # Combine positional and optional file arguments
+    if args.input:
+        input_path = args.input
+    elif args.files:
+        input_path = Path(args.files[0])
+    else:
+        print("Error: must specify --input or files", file=sys.stderr)
+        sys.exit(1)
+    
+    if not input_path.exists():
+        print(f"Error: {input_path} does not exist", file=sys.stderr)
+        sys.exit(1)
+    
+    output_path = args.output or input_path.parent / (input_path.name + '_output')
+    
+    process_directory(input_path, output_path, dry_run=args.dry_run, verbose=args.verbose)
+
+# if __name__ == "__main__" — the entry point guard
+# Only runs when script is executed directly
+# When imported as a module, __name__ is the module name, not "__main__"
+if __name__ == "__main__":
+    main()
+
+# Example: os.walk — traversing directory trees without rglob
+def walk_demo():
+    """os.walk — generate directory tree entries."""
+    for root, dirs, files in os.walk(".", topdown=True):
+        # Modify dirs in-place to control recursion
+        # dirs[:] = [d for d in dirs if not d.startswith('.')]  # Skip hidden dirs
+        
+        level = root.replace('.', '').count(os.sep)
+        indent = '  ' * level
+        print(f"{indent}{root}/")
+        subindent = '  ' * (level + 1)
+        for file in files:
+            print(f"{subindent}{file}")
+
+# Temporary file handling for scripts
+import tempfile
+import hashlib
+
+def script_with_temp_files():
+    """Scripts often need temporary files for intermediate results."""
+    
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmpdir = Path(tmpdir)
+        
+        # Download/copy to temp
+        temp_input = tmpdir / "input.json"
+        temp_output = tmpdir / "output.json"
+        
+        # ... process files ...
+        
+        # Move result to final destination
+        if temp_output.exists():
+            final_dest = Path("result.json")
+            shutil.move(str(temp_output), str(final_dest))
+
+# Signal handling — graceful shutdown for long-running scripts
+import signal
+import time
+
+def install_signal_handlers():
+    """Handle Ctrl+C and termination signals gracefully."""
+    interrupted = False
+    
+    def handle_signal(signum, frame):
+        nonlocal interrupted
+        interrupted = True
+        print(f"\nReceived signal {signum}, finishing current operation...")
+    
+    signal.signal(signal.SIGINT, handle_signal)   # Ctrl+C
+    signal.signal(signal.SIGTERM, handle_signal)  # kill command
+    
+    # In a long-running loop:
+    # for item in items:
+    #     if interrupted:
+    #         print("Interrupted, saving state...")
+    #         break
+    #     process(item)
+```
+
+The `if __name__ == "__main__"` guard is one of the most important idioms in Python scripting. It enables a file to be both a reusable module (when imported) and a standalone script (when executed). Without it, importing a script would execute all top-level code — a common beginner mistake.
+
+## Why It Matters
+
+Descartes' method requires that each step be individually inspectable. The `if __name__ == "__main__"` pattern makes the *entry point* of a script explicit — when you read `if __name__ == "__main__"`, you know you're looking at the code that runs when the script is executed directly. This is the procedural equivalent of a clear table of contents.
+
+Scripting is often dismissed as "simple" compared to software engineering, but the discipline it requires — clear argument handling, proper error messages, graceful failure modes, signal handling — is precisely the discipline of writing software that is robust and maintainable.
+
+## Advanced Patterns
+
+```python
+import sys
+import os
+from pathlib import Path
+
+# Configuration file — scripts that can be configured without code changes
+def load_config_from_file(config_path: Path) -> dict:
+    """Load configuration from a JSON or INI file."""
+    import json
+    import configparser
+    
+    if config_path.suffix == '.json':
+        with open(config_path) as f:
+            return json.load(f)
+    elif config_path.suffix in ('.ini', '.cfg'):
+        config = configparser.ConfigParser()
+        config.read(config_path)
+        return {section: dict(config[section]) for section in config.sections()}
+    else:
+        raise ValueError(f"Unknown config format: {config_path.suffix}")
+
+# Progress indication for long-running scripts
+import time
+
+def progress_bar(iterable, total=None, description="", width=40):
+    """Simple progress bar for CLI scripts."""
+    start = time.time()
+    for i, item in enumerate(iterable):
+        yield item
+        
+        # Calculate progress
+        if total:
+            percent = (i + 1) / total
+        elif i == 0:
+            percent = 0
+        else:
+            elapsed = time.time() - start
+            rate = (i + 1) / elapsed
+            remaining = total - (i + 1) if total else None
+            percent = None
+        
+        # Draw bar
+        if total:
+            filled = int(width * percent)
+            bar = '█' * filled + '░' * (width - filled)
+            eta = (total - i - 1) * elapsed / (i + 1) if i > 0 else 0
+            print(f"\r{description} [{bar}] {percent*100:.0f}% ETA {eta:.0f}s", end='', flush=True)
+        elif i > 0:
+            elapsed = time.time() - start
+            print(f"\r{description} {i} items in {elapsed:.1f}s ({i/elapsed:.1f}/s)", end='', flush=True)
+    
+    if total:
+        print()  # Newline after progress bar
+
+# Atomic writes — never leave a script's output in a corrupted state
+def atomic_write(path: Path, content: str):
+    """Write content to path atomically — write to temp, then rename."""
+    import tempfile
+    import shutil
+    
+    tmp = path.parent / f".{path.name}.{os.getpid()}.tmp"
+    tmp.write_text(content, encoding='utf-8')
+    shutil.move(str(tmp), str(path))
+
+# Environment detection — different behavior in dev vs production
+def get_environment() -> str:
+    """Determine script environment."""
+    env = os.environ.get('ENV', os.environ.get('PYTHON_ENV', 'development'))
+    return env.lower()
+
+# Script self-location — find script's directory reliably
+def get_script_dir() -> Path:
+    """Get the directory containing this script — works even when script is symlinked."""
+    return Path(sys.argv[0] if sys.argv else __file__).resolve().parent
+```
+
+Atomic writes are critical for scripts that produce important output: writing directly to a file means that if the script is interrupted mid-write, you have a partially-written output file with no clean copy. Writing to a temp file and then renaming guarantees that either the old file exists intact or the new file exists — never a partial state.
+
+## Reflection Prompts
+
+- Descartes' method says "each step should be individually inspectable." How does this principle apply to scripting versus larger software systems? Does the principle scale differently to larger systems, or does it apply with equal force at every scale?
+- Scripts are often written for "one-off" tasks, which can lead to the attitude that they don't need to be robust or well-structured. What are the dangers of this attitude? When does a "one-off" script become a recurring task?
+- The `if __name__ == "__main__"` guard distinguishes between "running as a script" and "importing as a module." This dual nature — the same file serving two purposes — is a fundamental Python pattern. What does this tell us about the relationship between scripts and modules in Python's design?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

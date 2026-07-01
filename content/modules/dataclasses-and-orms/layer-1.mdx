@@ -1,0 +1,57 @@
+# Layer 1 — dataclasses-and-orms
+
+## Concept Framing
+Dataclasses are a Python feature that automatically generates special methods (`__init__`, `__repr__`, `__eq__`, etc.) for classes whose primary purpose is storing data. ORMs (Object-Relational Mappers) extend this idea to databases: mapping database tables to Python classes, rows to objects, and columns to attributes, so that working with a database feels like working with normal Python objects.
+
+## Concrete Familiar Analogies
+- **A standardised form**: A government form has fields (Name, Date, Signature) and you've fill in the values. A dataclass is a Python form — it defines the fields, and you fill in the values.
+- **A spreadsheet row**: Each row has the same columns (fields), and each cell has a value. An ORM maps spreadsheet rows to objects, making database tables feel like collections of Python objects.
+- **A specimen catalogue**: Natural history museums catalogue specimens with consistent fields (species, location, date, collector). Dataclasses formalise this pattern for data.
+
+## Key Vocabulary
+- **@dataclass**: A class decorator that automatically generates dunder methods from class-level annotations.
+- **ORM (Object-Relational Mapper)**: A library that translates between database tables and Python objects, enabling SQL operations through object syntax.
+- **Model**: In ORM terminology, a Python class that maps to a database table.
+- **Field**: A dataclass annotation that specifies a type and optionally a default value.
+- **Relationship**: In ORMs, a link between two models (e.g., a User has many Orders).
+
+## Engagement Prompt
+Compare: `class Point: def __init__(self, x, y): self.x = x; self.y = y` vs `@dataclass class Point: x: float; y: float`. Both create a Point with x and y. What do you gain from the dataclass version that you don't have with the manual version?
+
+## Brief Worked Example
+
+```python
+from dataclasses import dataclass
+from typing import Optional
+
+@dataclass
+class Recipe:
+    name: str
+    ingredients: list[str]
+    prep_time_minutes: int
+    rating: float = 0.0  # default value
+    notes: Optional[str] = None
+
+# Auto-generated __init__, __repr__, __eq__
+recipe = Recipe("Pasta", ["spaghetti", "tomato", "basil"], 20, 4.5)
+print(recipe)
+# Recipe(name='Pasta', ingredients=['spaghetti', ...], prep_time_minutes=20, rating=4.5, notes=None)
+
+# Comparisons work automatically
+r1 = Recipe("Soup", ["onion", "carrot"], 30)
+r2 = Recipe("Soup", ["onion", "carrot"], 30)
+print(r1 == r2)  # True — dataclass compares field values
+
+# ORM example (SQLAlchemy-style pseudocode)
+# class User(Base):
+#     id: int
+#     name: str
+#     email: str
+#
+# users = session.query(User).filter(User.name == "Alice").all()
+# for user in users:
+#     print(user.email)
+```
+
+---
+*Layer 1 established: dataclass concept, ORM mapping, field definitions and defaults.*

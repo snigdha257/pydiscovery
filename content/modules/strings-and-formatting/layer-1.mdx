@@ -1,0 +1,53 @@
+# Layer 1 — strings-and-formatting
+
+## Concept Framing
+Strings are Python's way of representing text — sequences of characters drawn from a defined alphabet. They are the medium through which programs communicate with humans, storing names, messages, file paths, and formatted data. Formatting is the craft of embedding dynamic values into static text templates, producing output that adapts to runtime circumstances.
+
+## Concrete Familiar Analogies
+- **Beads on a string**: Each character is a coloured bead; the string is the thread connecting them in order. You can ask how many beads there are (len), what colour at position 3 (indexing), or find where a specific bead appears (find).
+- **A fill-in-the-blank form**: Formatting a string is like completing a form: "Dear ___, your order #___ is ready." The blanks are placeholders filled with dynamic values.
+- **A language's alphabet**: Just as human languages use alphabets to build words and sentences, Python uses character encodings (Unicode by default) to represent any text in any human language.
+
+## Key Vocabulary
+- **String literal**: A sequence of characters enclosed in quotes — `'hello'`, `"world"`, or `'''multi-line'''`.
+- **Escape sequence**: A backslash followed by a character — `\n` (newline), `\t` (tab), `\\` (literal backslash).
+- **f-string**: Short for "formatted string literal" — an f-prefixed string like `f"Hello, {name}"` that embeds expressions directly.
+- **Immutability**: Once a string is created, it cannot be changed. Operations return new strings rather than modifying in place.
+- **Indexing and slicing**: Access individual characters by position (indexing) or ranges of characters (slicing).
+
+## Engagement Prompt
+Try this in your REPL: What does `"Hello"[0]` return? What about `"Hello"[-1]`? Why might Python allow negative indexing? Now try `"Hello"[0:3]` — what does that give you, and why?
+
+## Brief Worked Example
+
+```python
+# Basic strings and indexing
+greeting = "Hello, World"
+print(greeting[0])       # H
+print(greeting[-1])      # d
+print(greeting[0:5])     # Hello
+
+# f-strings (Python 3.6+)
+name = "Alice"
+age = 30
+print(f"{name} is {age} years old")
+# Output: Alice is 30 years old
+
+# f-strings with expressions
+import math
+print(f"Pi to 3 decimals: {math.pi:.3f}")
+# Output: Pi to 3 decimals: 3.142
+
+# Escape sequences
+print("First line\nSecond line\tindented")
+# First line
+# Second line    indented
+
+# String methods
+print("hello".upper())         # HELLO
+print("  spaces  ".strip())    # spaces
+print("hello".replace("l", "x"))  # hexxo
+```
+
+---
+*Layer 1 established: string concepts, indexing, f-string formatting, basic methods.*

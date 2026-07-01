@@ -1,0 +1,31 @@
+{
+  "moduleId": "pandas-advanced",
+  "tier": 4,
+  "title": "Pandas Advanced: High-Performance Data Wrangling",
+  "philosophyAnchor": {
+    "thinker": "Claude E. Shannon",
+    "work": "A Mathematical Theory of Communication",
+    "year": 1948,
+    "connection": "Shannon measured information by the surprise of a message — the less probable the message, the more information it carries. Pandas' advanced operations (groupby, rolling windows, merge strategies) are all about extracting maximum information from data: compressing redundancy, amplifying signal, and quantifying uncertainty about what the data means.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [3, 4, 5],
+  "vygotskyZone": { "min": 3, "max": 5 },
+  "prerequisiteModules": ["pandas-intro"],
+  "estimatedDurationMinutes": {
+    "layer1": 40,
+    "layer2": 60,
+    "layer3": 90
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Pandas merge as relational join — the theoretical foundation of database operations, implemented on DataFrames.",
+    "feynman": "Signal processing in pandas: extracting meaningful patterns from noisy experimental data through windowing and aggregation.",
+    "darwin": "Speciation analysis through groupby: tracking how populations diverge across categorical dimensions over time."
+  },
+  "socraticQuestions": [
+    "What is the performance difference between merge() and join() in pandas, and when does each make sense?",
+    "How does the 'split-apply-combine' pattern of groupby implement the divide-and-conquer strategy of computation?",
+    "Why can method chaining in pandas be both more readable and more error-prone than explicit loops?"
+  ]
+}

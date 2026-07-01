@@ -1,0 +1,179 @@
+# Layer 3 — context-managers
+
+## Philosophical / Historical Connection
+
+Norbert Wiener coined "cybernetics" in 1948 from the Greek *kybernetes* — steersman. A steersman cannot navigate without feedback: instruments that show where the ship is relative to where it needs to be. The ship's instruments are not decorative; they are the mechanism by which the system monitors itself and adjusts. Wiener's central insight was that *control requires feedback*, and feedback requires a closed loop: action → observation → adjustment → action.
+
+Python's context manager — the `with` statement — is a cybernetic device. It enforces a structured pair of actions: enter (acquire state, open resource, begin operation) and exit (release state, close resource, restore equilibrium). Whatever path the computation takes through the `with` block — success, error, early return — the `__exit__` is called. The loop is closed. The system returns to equilibrium. This is feedback control applied to resource management.
+
+## Real-World Applications
+
+Context managers are everywhere in mature Python code, but their full power emerges when you compose them:
+
+```python
+import contextlib
+import sqlite3
+import time
+from typing import Callable, Any
+from dataclasses import dataclass
+import logging
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+@dataclass
+class TimingContext:
+    """Measures and logs the execution time of a block."""
+    label: str
+    _start: float = None
+    
+    def __enter__(self):
+        self._start = time.perf_counter()
+        return self
+    
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        elapsed = time.perf_counter() - self._start
+        status = "ERROR" if exc_type else "OK"
+        logger.info(f"[{self.label}] {status} in {elapsed*1000:.2f}ms")
+        return False  # Don't suppress exceptions
+
+@dataclass 
+class DatabaseTransaction:
+    """Provides a SQLite transaction with automatic commit/rollback."""
+    db_path: str
+    _conn: sqlite3.Connection = None
+    
+    def __enter__(self) -> sqlite3.Connection:
+        self._conn = sqlite3.connect(self.db_path)
+        self._conn.row_factory = sqlite3.Row
+        return self._conn
+    
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        if exc_type is None:
+            self._conn.commit()
+            logger.info(f"Transaction committed: {self.db_path}")
+        else:
+            self._conn.rollback()
+            logger.warning(f"Transaction rolled back: {exc_val}")
+        self._conn.close()
+        return False
+
+@contextlib.contextmanager
+def retry_on_exception(max_attempts: int = 3, delay: float = 0.5):
+    """Retries a block if an exception is raised."""
+    for attempt in range(max_attempts):
+        try:
+            yield
+            return
+        except Exception as e:
+            if attempt == max_attempts - 1:
+                raise
+            logger.warning(f"Attempt {attempt+1} failed: {e}. Retrying...")
+            time.sleep(delay * (attempt + 1))
+
+# Composition in practice
+def process_user_registration(db_path: str, user_data: dict) -> int:
+    with TimingContext("register_user"):
+        with DatabaseTransaction(db_path) as conn:
+            with retry_on_exception(max_attempts=3):
+                cursor = conn.execute(
+                    "INSERT INTO users (name, email) VALUES (?, ?)",
+                    (user_data["name"], user_data["email"])
+                )
+                user_id = cursor.lastrowid
+                
+                # Nested operation: create initial preferences record
+                conn.execute(
+                    "INSERT INTO preferences (user_id, theme) VALUES (?, ?)",
+                    (user_id, "default")
+                )
+                
+                return user_id
+```
+
+Three context managers, composed: one measures time, one manages the database transaction, one retries on failure. Each is independently testable and reusable. The composition reads like a narrative of what the operation *requires*: timing, transaction, retry.
+
+## Why It Matters
+
+The `with` statement is not merely syntactic sugar. It is a *design pattern encoded in the language*: the guarantee that paired operations (acquire/release, open/close, lock/unlock) execute correctly even in the presence of exceptions. Without it, every `try/finally` block would need to be written explicitly, and the correct pattern would need to be remembered every time. With it, the pattern is *enforced* by syntax.
+
+This matters beyond resources. The context manager protocol can model any paired operation: entering and exiting a critical section, entering and exiting a mental context (e.g., a "simulation" mode), entering and exiting a transaction in a non-database system. The pattern is general precisely because it is so simple.
+
+## Advanced Patterns
+
+```python
+import contextlib
+from typing import Generator, Any
+from dataclasses import dataclass, field
+
+# Context manager that yields a mutable state object
+@contextlib.contextmanager
+def _nested_dotted_attribute(obj: Any, name: str, value: Any):
+    """Temporarily set a nested attribute using dot notation."""
+    parts = name.split(".")
+    target = obj
+    for part in parts[:-1]:
+        target = getattr(target, part)
+    original = getattr(target, parts[-1])
+    setattr(target, parts[-1], value)
+    try:
+        yield
+    finally:
+        setattr(target, parts[-1], original)
+
+class Config:
+    def __init__(self):
+        self.environment = "production"
+        self.database = type('DB', (), {'host': 'prod-db.example.com', 'port': 5432})()
+
+config = Config()
+
+with _nested_dotted_attribute(config, "environment", "development"):
+    print(f"Environment: {config.environment}")  # development
+    
+    with _nested_dotted_attribute(config, "database.host", "dev-db.local"):
+        print(f"DB host: {config.database.host}")  # dev-db.local
+    
+    print(f"Environment restored: {config.environment}")  # development
+
+print(f"Final environment: {config.environment}")  # production
+
+# Class-based context manager with full protocol
+from typing import Literal
+
+class RedirectStdout:
+    """Fully explicit context manager — enter returns the value bound by 'as'."""
+    def __init__(self, filepath: str):
+        self.filepath = filepath
+        self._file = None
+        self._original = None
+    
+    def __enter__(self) -> Callable[[str], None]:
+        self._file = open(self.filepath, "w")
+        self._original = __import__('sys').stdout
+        __import__('sys').stdout = self._file
+        return lambda msg: print(msg, file=self._file)  # Return a writer callable
+    
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        __import__('sys').stdout = self._original
+        self._file.close()
+        return False  # Don't suppress exceptions
+
+with RedirectStdout("output.log") as write_log:
+    write_log("This goes to the file")
+    x = 2 + 2
+    write_log(f"Result: {x}")
+
+print("This goes to stdout")  # Normal stdout
+```
+
+The `__enter__` return value is often overlooked but is key to the `as` binding: `with open("file") as f` binds `f` to whatever `__enter__` returns. In `RedirectStdout`, we return a callable — the `as` binds the *function that writes to the redirected stream*, not the context manager object itself.
+
+## Reflection Prompts
+
+- Wiener's feedback principle says that systems must monitor their own outputs and adjust. How does a context manager's `__exit__` constitute a feedback mechanism? What does the system "learn" from running `__exit__`?
+- The context manager protocol guarantees paired operations even across exceptions. What does this imply about the relationship between resources and errors? Are all resources equivalently "dangerous" if not released, or are some more critical than others?
+- Why does Python use `__enter__` and `__exit__` rather than a single `__with__` method? What does the two-phase protocol enable that a single method would not?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

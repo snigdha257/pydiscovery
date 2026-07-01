@@ -1,0 +1,31 @@
+{
+  "moduleId": "strings-and-formatting",
+  "tier": 1,
+  "title": "Strings and Formatting: Encoding Meaning",
+  "philosophyAnchor": {
+    "thinker": "Claude E. Shannon",
+    "work": "A Mathematical Theory of Communication",
+    "year": 1948,
+    "connection": "Shannon's founding paper established that information is measurable — that the meaning of a message is irrelevant to its transmission; only redundancy and probability matter. Python strings are the raw material of Shannon's theory: discrete symbols carrying encoded meaning from sender to receiver through any channel.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [1, 2, 3],
+  "vygotskyZone": { "min": 1, "max": 3 },
+  "prerequisiteModules": ["python-basics"],
+  "estimatedDurationMinutes": {
+    "layer1": 30,
+    "layer2": 50,
+    "layer3": 70
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Strings as the tape alphabet of a Turing machine — a finite set of symbols from which all computation's input and output is composed.",
+    "feynman": "Information theory as the 'entropy' of a message — the surprising realization that 'Hello' and 'Hjpxf' carry different amounts of information.",
+    "darwin": "Strings as the genome of text — mutations in a single character can change meaning as dramatically as a point mutation in DNA."
+  },
+  "socraticQuestions": [
+    "Why does the string '3' behave differently from the integer 3 in arithmetic contexts?",
+    "What is the difference between a raw string and a regular string, and why would you need each?",
+    "How does Shannon's concept of redundancy explain why 'The quicke brown fox' is still readable despite the typo?"
+  ]
+}

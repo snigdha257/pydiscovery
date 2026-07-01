@@ -1,0 +1,51 @@
+# Layer 1 — lists-and-tuples
+
+## Concept Framing
+Lists and tuples are Python's primary ordered collection types — sequences of values where position matters and can be indexed. They are the programmatic equivalent of a numbered shopping list or an ordered train of freight cars: each car has a specific position, and the order in which items are placed matters to the meaning of the collection.
+
+## Concrete Familiar Analogies
+- **A train of freight cars**: Each car is a slot in the sequence; the train carries items in a specific order. Adding or removing cars changes the length. Cars can be loaded or unloaded (mutated) in a list.
+- **A seating chart**: The position of each person at a table carries social meaning. Tuples are like immutable seating charts — once assigned, they don't change.
+- **An address book with ordered entries**: The order of entries may reflect priority or chronology — first person called, second backup, etc.
+
+## Key Vocabulary
+- **List**: A mutable, ordered collection — created with square brackets `[]` or `list()`. Items can be added, removed, or changed.
+- **Tuple**: An immutable, ordered collection — created with parentheses `()` or just comma-separated values. Items cannot be changed after creation.
+- **Index**: The numeric position of an item in a sequence, starting from 0.
+- **Mutable**: Capable of being changed after creation. Lists are mutable; tuples are not.
+- **Unpacking**: Assigning the elements of a sequence to multiple variables in a single statement.
+
+## Engagement Prompt
+Try this: `position, name, score = ("1st", "Alice", 95)`. What do each of the three variables get? Now try: `first, *rest = [1, 2, 3, 4, 5]`. What does `rest` contain? The `*` operator in unpacking is called "starred assignment" — what does it do differently from a regular unpack?
+
+## Brief Worked Example
+
+```python
+# Lists are mutable
+fruits = ["apple", "banana", "cherry"]
+fruits.append("date")          # Add to end
+fruits[0] = "apricot"          # Change first item
+print(fruits)                  # ['apricot', 'banana', 'cherry', 'date']
+
+# Tuples are immutable
+rgb = (255, 128, 0)
+# rgb[0] = 0  # TypeError! Tuples cannot be modified
+
+# Tuple vs list — when to use each
+# Tuple for fixed records: (name, age, city)
+# List for collections that grow/shrink: [item1, item2, item3]
+
+# Unpacking
+x, y, z = (10, 20, 30)
+print(x, y, z)  # 10 20 30
+
+# Multiple return values as tuple
+def get_stats(numbers):
+    return min(numbers), max(numbers), sum(numbers)
+
+low, high, total = get_stats([3, 1, 4, 1, 5])
+print(f"Range: {low}-{high}, Sum: {total}")  # Range: 1-5, Sum: 14
+```
+
+---
+*Layer 1 established: lists and tuples, mutability contrast, indexing and unpacking.*

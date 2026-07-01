@@ -1,0 +1,92 @@
+# Layer 2 — decorators-advanced
+
+## How It Actually Works
+When Python encounters `@decorator`, it calls `decorator(wrapped_function)` and assigns the result back to the original name. The wrapper function's `*args, **kwargs` signature accepts any arguments, which it passes through to the wrapped function. Without `functools.wraps`, the wrapped function's metadata (name, docstring, annotations) would be replaced by the wrapper's — breaking introspection and tools that rely on function metadata.
+
+Decorator stacking applies from bottom to top: `@a @b def f():` is `a(b(f))`. Each decorator wraps the result of the previous one.
+
+## Code Examples with Output
+
+```python
+import functools
+
+# Decorator preserving metadata
+def trace(func):
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        print(f"Calling {func.__name__}{args}")
+        result = func(*args, **kwargs)
+        print(f"{func.__name__} returned {result}")
+        return result
+    return wrapper
+
+@trace
+def add(a, b):
+    """Add two numbers."""
+    return a + b
+
+print(add.__name__)  # add — preserved by @functools.wraps
+print(add.__doc__)   # Add two numbers.
+
+# Decorator with state — counter
+def counter(func):
+    count = 0
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        nonlocal count
+        count += 1
+        print(f"{func.__name__} called {count} times")
+        return func(*args, **kwargs)
+    return wrapper
+
+# Class-based decorator
+class CountCalls:
+    def __init__(self, func):
+        functools.update_wrapper(self, func)
+        self.func = func
+        self.calls = 0
+    
+    def __call__(self, *args, **kwargs):
+        self.calls += 1
+        return self.func(*args, **kwargs)
+
+@CountCalls
+def greet(name):
+    return f"Hello, {name}!"
+
+# Decorator accepting arguments — factory
+def repeat(times):
+    def decorator(func):
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            results = []
+            for _ in range(times):
+                results.append(func(*args, **kwargs))
+            return results
+        return wrapper
+    return decorator
+
+@repeat(times=3)
+def get_data():
+    return {"value": 42}
+
+print(get_data())
+# [{'value': 42}, {'value': 42}, {'value': 42}]
+```
+
+## Common Patterns
+- **Method decorators**: `self` is passed as first argument — include it in `*args`.
+- **Class methods and static methods**: Apply @staticmethod after @my_decorator — the decorator stack order matters.
+- **Decorators with optional arguments**: `def memoize(func=None, *, maxsize=None):` handles both `@memoize` and `@memoize(maxsize=100)`.
+
+## Edge Cases
+- **Decorators and functools.wraps**: Always use it — otherwise mypy, doctest, profiling, and documentation tools break.
+- **Decorating a class**: The decorator replaces the class with the return value of the decorator function.
+- **Caching decorator**: `functools.lru_cache` is implemented as a decorator with maxsize argument.
+
+## Reflection Prompts
+- What is the difference between `@functools.wraps(func)` and `functools.update_wrapper(wrapper, func)`?
+- In a class-based decorator, what methods must you implement to make it work as both a decorator and a callable?
+- What happens when you apply `@property` after a custom decorator?
+---
+*Layer 2 established: functools.wraps, decorator factories, class-based decorators, stacking order.*

@@ -1,0 +1,31 @@
+{
+  "moduleId": "dataclasses-and-orms",
+  "tier": 3,
+  "title": "Dataclasses and ORMs: Structuring Reality",
+  "philosophyAnchor": {
+    "thinker": "Marie Curie",
+    "work": "Research on Radioactive Substances (thesis)",
+    "year": 1903,
+    "connection": "Curie's meticulous classification of radioactive substances — naming and cataloguing previously unknown elements with rigorous experimental evidence — established the connection between careful data structure and scientific discovery. Python's dataclasses and ORMs continue this tradition: they impose disciplined structure on data, making implicit relationships explicit and queryable.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [2, 3, 4],
+  "vygotskyZone": { "min": 2, "max": 4 },
+  "prerequisiteModules": ["oop-introduction"],
+  "estimatedDurationMinutes": {
+    "layer1": 35,
+    "layer2": 55,
+    "layer3": 80
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Dataclasses as structured records — the way a Turing machine's configuration state groups multiple tape values into a single meaningful state.",
+    "feynman": "The periodic table as the original dataclass — elements classified not by name but by their structured properties (atomic number, valence, etc.).",
+    "darwin": "Taxonomic classification as an ORM — mapping the messy living world to structured categories that preserve relational information."
+  },
+  "socraticQuestions": [
+    "What is the essential difference between a plain Python class with __init__ and a dataclass?",
+    "How does the @dataclass decorator generate methods automatically, and what are the trade-offs of this convenience?",
+    "In what sense is an ORM a 'dataclass' at the database level?"
+  ]
+}

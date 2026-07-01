@@ -1,0 +1,33 @@
+/* ============================================================
+   Theme: Darwin
+   Inspiration: Victorian naturalist field journal
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Merriweather:wght@300;400;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+[data-theme="darwin"] {
+  /* Surfaces */
+  --color-surface:        #F4E8C1;
+  --color-surface-elevated: #EDE0B0;
+
+  /* Text */
+  --color-text-primary:   #2B2B2B;
+  --color-text-secondary: #5A5A4E;
+
+  /* Accent */
+  --color-accent:         #1B5E7B;
+  --color-accent-muted:   rgba(27, 94, 123, 0.12);
+
+  /* Additional accent */
+  --color-success:        #3A6B35;
+  --color-warning:        #8B6914;
+  --color-error:          #8B2500;
+
+  /* Code */
+  --color-code-bg:        #E8DCB2;
+
+  /* Fonts */
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-body:    'Merriweather', Georgia, serif;
+  --font-code:    'IBM Plex Mono', monospace;
+}

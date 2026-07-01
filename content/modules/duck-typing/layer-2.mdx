@@ -1,0 +1,68 @@
+# Layer 2 — duck-typing
+
+## How It Actually Works
+Duck typing in Python means that type checking is deferred to runtime — an object's suitability is determined by what methods it has, not by its class name. Python uses "protocols" informally: the 'iterable' protocol is having `__iter__` (or `__getitem__`), the 'context manager' protocol is having `__enter__` and `__exit__`. ABCs (Abstract Base Classes) in `collections.abc` and `typing` provide formal interfaces that classes can register as implementing, enabling `isinstance()` checks against abstract types.
+
+EAFP (Easier to Ask Forgiveness than Permission) is the Pythonic duck-typed approach: try the operation and catch the exception if it fails. LBYL (Look Before You Leap) uses explicit type or capability checks first. EAFP is generally preferred because it handles edge cases better and doesn't require knowledge of every possible type.
+
+## Code Examples with Output
+
+```python
+from collections.abc import Iterable, Sized
+
+# Check protocol conformance with ABCs
+print(isinstance([1, 2, 3], Iterable))   # True
+print(isinstance("abc", Iterable))       # True
+print(isinstance(123, Iterable))         # False
+
+# Duck typing in action — anything with __len__ works with len()
+class FakeList:
+    def __len__(self):
+        return 5
+
+print(len(FakeList()))  # 5 — FakeList behaves like a list for len()
+
+# EAFP style — try, then handle failure
+def process(obj):
+    try:
+        return obj.read()
+    except AttributeError:
+        return str(obj)  # Fallback for non-file objects
+
+# EAFP for key access
+d = {"a": 1}
+try:
+    val = d["missing"]
+except KeyError:
+    val = "default"
+
+# Protocol detection at runtime
+def process_iterable(items):
+    if hasattr(items, '__iter__') and hasattr(items, '__next__'):
+        return list(items)
+    if hasattr(items, '__iter__'):
+        return list(items)
+    return [items]  # Wrap single item
+
+print(process_iterable([1, 2, 3]))   # [1, 2, 3]
+print(process_iterable("hello"))     # ['h', 'e', 'l', 'l', 'o']
+print(process_iterable(42))          # [42]
+```
+
+## Common Patterns
+- **Protocol-based APIs**: Files, sockets, StringIO all share the 'file-like' protocol with `.read()`, `.write()`.
+- **abc.ABC for formalising protocols**: `@abstractmethod` enforces that subclasses implement specific methods.
+- **Multiple protocol satisfaction**: An object can satisfy multiple protocols simultaneously.
+- **runtime_checkable**: `@runtime_checkable` decorator on ABCs enables isinstance() checks without requiring full implementation.
+
+## Edge Cases
+- **hasattr vs isinstance**: hasattr checks for the attribute; isinstance checks the type hierarchy. Use hasattr for true duck typing.
+- **Duck typing and type hints**: Type hints don't enforce at runtime — they are for static analysis only. Mypy can catch protocol violations.
+- **Proxy objects**: Objects that forward calls to another object are perfect examples of duck typing.
+
+## Reflection Prompts
+- What is the fundamental limitation of isinstance() in a duck-typed world? How do ABCs address this?
+- Why might EAFP catch bugs later than LBYL in some cases, and why is EAFP still preferred?
+- How would you implement a protocol that checks for both `__iter__` and `__len__` (Sized)?
+---
+*Layer 2 established: runtime protocol checking, ABCs, EAFP vs LBYL, abstract base classes.*

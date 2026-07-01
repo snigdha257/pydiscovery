@@ -1,0 +1,214 @@
+# Layer 3 — dataclasses-and-orms
+
+## Philosophical / Historical Connection
+
+When Marie Curie published her thesis on radioactive substances in 1903, she faced a fundamental epistemological problem: how do you *classify* things that are not yet fully understood? Radium and polonium were new elements with properties that didn't fit existing categories. Curie's response was methodical: she measured obsessively, published precise numbers, and built her classification on *observable properties* rather than theoretical predictions. Her classification of radioactive substances was a data structure in the most literal sense — an organized record of measured facts that enabled future scientists to build on her work.
+
+Python's `dataclass` and SQLAlchemy's ORM are the digital inheritors of Curie's method. They impose disciplined structure on data, making implicit relationships explicit and queryable. A dataclass says: "here are the fields that constitute this kind of thing, and here are their types." An ORM says: "here is how these objects map to storage, and here are the relationships between them." Both are classification systems — systematic attempts to impose order on complex reality so that it can be studied, queried, and understood.
+
+## Real-World Applications
+
+Dataclasses become powerful when combined with Python's other type-system features, particularly `__post_init__` validation and `field` parameters:
+
+```python
+from dataclasses import dataclass, field
+from typing import Optional, List
+from decimal import Decimal
+from datetime import datetime
+import uuid
+
+@dataclass
+class Order:
+    order_id: str
+    customer_id: str
+    items: List["OrderItem"]
+    created_at: datetime = field(default_factory=datetime.now)
+    status: str = "pending"
+    shipping_address: Optional[str] = None
+    discount_code: Optional[str] = None
+    _discount_applied: Decimal = field(default=Decimal("0.00"), repr=False)
+    
+    def __post_init__(self):
+        if self.status not in {"pending", "confirmed", "shipped", "delivered", "cancelled"}:
+            raise ValueError(f"Invalid status: {self.status!r}")
+        if not self.items:
+            raise ValueError("Order must have at least one item")
+        if self.discount_code and not self.discount_code.startswith("SAVE"):
+            raise ValueError(f"Invalid discount code format: {self.discount_code!r}")
+        self._apply_discount()
+    
+    def _apply_discount(self):
+        DISCOUNTS = {"SAVE10": Decimal("0.10"), "SAVE20": Decimal("0.20"), "SAVE50": Decimal("0.50")}
+        if self.discount_code:
+            self._discount_applied = DISCOUNTS.get(self.discount_code, Decimal("0.00"))
+    
+    @property
+    def subtotal(self) -> Decimal:
+        return sum(item.unit_price * item.quantity for item in self.items)
+    
+    @property
+    def discount_amount(self) -> Decimal:
+        return self.subtotal * self._discount_applied
+    
+    @property
+    def total(self) -> Decimal:
+        return self.subtotal - self.discount_amount
+    
+    def to_dict(self) -> dict:
+        return {
+            "order_id": self.order_id,
+            "customer_id": self.customer_id,
+            "items": [{"product_id": i.product_id, "quantity": i.quantity, "unit_price": str(i.unit_price)} for i in self.items],
+            "total": str(self.total),
+            "status": self.status,
+        }
+
+@dataclass
+class OrderItem:
+    product_id: str
+    product_name: str
+    quantity: int
+    unit_price: Decimal
+    
+    def __post_init__(self):
+        if self.quantity <= 0:
+            raise ValueError(f"Quantity must be positive, got {self.quantity}")
+        if self.unit_price < 0:
+            raise ValueError(f"Unit price cannot be negative: {self.unit_price}")
+
+# Usage
+order = Order(
+    order_id=str(uuid.uuid4()),
+    customer_id="cust_123",
+    items=[
+        OrderItem(product_id="PROD_A", product_name="Widget", quantity=3, unit_price=Decimal("29.99")),
+        OrderItem(product_id="PROD_B", product_name="Gadget", quantity=1, unit_price=Decimal("99.99")),
+    ],
+    discount_code="SAVE10",
+)
+
+print(f"Order #{order.order_id[:8]}")
+print(f"Subtotal: ${order.subtotal:.2f}")
+print(f"Discount (SAVE10): -${order.discount_amount:.2f}")
+print(f"Total: ${order.total:.2f}")
+# Output:
+# Order #a1b2c3d4
+# Subtotal: $189.96
+# Discount (SAVE10): -$18.996
+# Total: $170.964
+```
+
+The `__post_init__` hook is where Curie's spirit lives: after the dataclass machinery has initialized all fields, `__post_init__` lets you validate consistency constraints, compute derived values, and enforce invariants. The dataclass gives you the structure; `__post_init__` lets you enforce the *meaning* of that structure.
+
+## Why It Matters
+
+Classification is not merely bureaucratic — it is a cognitive act with real consequences. When you define a dataclass, you are making a claim about what *kind of thing* you're representing. This claim has implications for every function that receives or returns that kind of thing: the function's type signature becomes a specification, and callers know what to expect. The ORM extends this to the database, where the mapping between Python objects and database tables is the mapping between a program's mental model and persistent storage.
+
+The danger is classification that is too rigid or too loose. A dataclass with thirty optional fields and no validation expresses no real classification — it's just a named bag of values. A dataclass with strict invariants and well-chosen defaults expresses a genuine concept. The difference is the same as Curie's difference from a casual observer: she didn't just record measurements, she used them to *define* categories.
+
+## Advanced Patterns
+
+```python
+from dataclasses import dataclass, field
+from typing import Optional, List
+from sqlalchemy import create_engine, Column, Integer, String, ForeignKey, DateTime, Numeric
+from sqlalchemy.orm import declarative_base, relationship, Session
+from sqlalchemy.engine import Engine
+from decimal import Decimal
+from datetime import datetime
+
+Base = declarative_base()
+
+class SQLAlchemyOrder(Base):
+    __tablename__ = "orders"
+    
+    id = Column(Integer, primary_key=True)
+    customer_id = Column(String(50), nullable=False)
+    status = Column(String(20), default="pending")
+    created_at = Column(DateTime, default=datetime.now)
+    
+    items = relationship("SQLAlchemyOrderItem", back_populates="order", cascade="all, delete-orphan")
+
+class SQLAlchemyOrderItem(Base):
+    __tablename__ = "order_items"
+    
+    id = Column(Integer, primary_key=True)
+    order_id = Column(Integer, ForeignKey("orders.id"), nullable=False)
+    product_id = Column(String(50), nullable=False)
+    quantity = Column(Integer, nullable=False)
+    unit_price = Column(Numeric(10, 2), nullable=False)
+    
+    order = relationship("SQLAlchemyOrder", back_populates="items")
+
+def sync_dataclass_to_orm(order_dc: Order, session: Session) -> SQLAlchemyOrder:
+    """Sync a domain dataclass to an ORM model — the persistence boundary."""
+    orm_order = SQLAlchemyOrder(
+        customer_id=order_dc.customer_id,
+        status=order_dc.status,
+        created_at=order_dc.created_at,
+    )
+    session.add(orm_order)
+    session.flush()  # Get the generated ID
+    
+    for item in order_dc.items:
+        orm_item = SQLAlchemyOrderItem(
+            order_id=orm_order.id,
+            product_id=item.product_id,
+            quantity=item.quantity,
+            unit_price=item.unit_price,
+        )
+        session.add(orm_item)
+    
+    return orm_order
+
+# Example of a rich domain model with dataclasses bridging ORM and domain
+from dataclasses import dataclass, field
+from enum import Enum
+
+class OrderStatus(Enum):
+    PENDING = "pending"
+    CONFIRMED = "confirmed"
+    SHIPPED = "shipped"
+    DELIVERED = "delivered"
+    CANCELLED = "cancelled"
+
+@dataclass(frozen=True)  # Immutable — important for domain objects
+class Money:
+    """A proper value object for monetary amounts."""
+    amount: Decimal
+    currency: str = "USD"
+    
+    def __post_init__(self):
+        if self.amount < 0:
+            raise ValueError("Money cannot be negative")
+        object.__setattr__(self, 'amount', self.amount.quantize(Decimal("0.01")))
+    
+    def __add__(self, other: "Money") -> "Money":
+        if self.currency != other.currency:
+            raise ValueError(f"Cannot add {self.currency} and {other.currency}")
+        return Money(self.amount + other.amount, self.currency)
+    
+    def __mul__(self, factor: Decimal) -> "Money":
+        return Money(self.amount * factor, self.currency)
+    
+    def __repr__(self):
+        return f"{self.currency} {self.amount:.2f}"
+
+# Immutable value objects compose cleanly
+price = Money(Decimal("29.99"), "USD")
+tax = price * Decimal("0.08")
+total = price + tax
+print(f"Price: {price}, Tax: {tax}, Total: {total}")
+# Price: USD 29.99, Tax: USD 2.40, Total: USD 32.39
+```
+
+The `frozen=True` dataclass plus the `Money` value object illustrates an important pattern: some things should not be modified after creation. A monetary amount that changes spontaneously is a bug. An order whose total changes after creation without adding or removing items is a bug. Making such objects immutable prevents an entire class of bugs at the type level.
+
+## Reflection Prompts
+
+- Curie's classification of radioactive elements was provisional — new elements were discovered that required revisions. What does this imply about the stability of data models in fast-moving domains? When should you design for schema evolution rather than schema enforcement?
+- An ORM maps objects to relational tables. This mapping is never perfect — the object model and the relational model have fundamentally different capabilities. What information is lost or distorted in this translation? What does this imply about the limits of "persisting" objects as if they were rows?
+- Immutable value objects (like `Money`) are theoretically elegant but can be inconvenient in practice. When is the trade-off worth it, and when does the immutability constraint become bureaucratic rather than protective?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

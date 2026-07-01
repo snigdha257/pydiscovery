@@ -1,0 +1,290 @@
+# Layer 3 — modules-and-packages
+
+## Philosophical / Historical Connection
+
+Descartes' *Discourse on the Method* (1637) begins with a declaration of systematic doubt: break complex problems into the smallest manageable parts, verify each part independently, then recombine. This analytical method was Descartes' answer to the problem of certainty — how can you trust a complex conclusion when you can't verify all the intermediate steps?
+
+Python's module system is the engineering realisation of this principle. A module is a unit of code organisation with a clear boundary: it has a name, it exposes a specific set of names to the outside world (its public API), and it encapsulates everything else. A package is a hierarchy of related modules. The `import` statement is the wire that connects these parts into a coherent whole — the analogue of Descartes' method of chaining reasoning steps together.
+
+The genius of the module system is that each module can be verified independently. You don't need to run the entire program to test whether `math` is correct; you test it in isolation. This independence is what makes large-scale software development possible.
+
+## Real-World Applications
+
+Sophisticated module and package design involves understanding Python's import machinery:
+
+```python
+# The import system — more than just 'import x'
+# import X as Y — import module X, bind it to name Y
+# from X import a, b — import specific names from module X's namespace
+# from X import * — import all public names (public = not starting with _)
+# relative imports — from . import sibling; from .. import parent
+
+# Understanding __all__ — the explicit public API
+"""
+# mymodule.py
+__all__ = ["public_func", "PublicClass"]  # Only these are imported with 'from module import *'
+
+private_helper = 1  # Not exported
+public_func = 2
+
+class PublicClass:
+    pass
+"""
+
+# Circular imports — why they happen and how to resolve them
+"""
+# a.py
+from b import b_func  # Runs immediately when a.py is imported
+def a_func(): return "a"
+
+# b.py
+from a import a_func  # Would fail if a hasn't finished loading, but...
+def b_func(): return "b"
+# This works because b_func doesn't actually CALL a_func at module level
+# The failure happens when a_func() is CALLED, after both modules are loaded
+"""
+
+# Dynamic imports — for optional dependencies and plugins
+def load_json_module():
+    """Load json if available, otherwise use alternative."""
+    try:
+        import json
+        return json
+    except ImportError:
+        # Fall back to simple json parser for MicroPython, etc.
+        import ujson
+        return ujson
+
+# Plugin pattern using importlib
+import importlib
+import sys
+from pathlib import Path
+from typing import Callable
+
+class PluginRegistry:
+    """A registry for dynamically loaded plugins."""
+    
+    def __init__(self):
+        self._plugins: dict[str, Callable] = {}
+    
+    def register(self, name: str, func: Callable):
+        self._plugins[name] = func
+        print(f"Registered plugin: {name}")
+    
+    def get(self, name: str) -> Callable:
+        if name not in self._plugins:
+            raise KeyError(f"Plugin '{name}' not found. Available: {list(self._plugins.keys())}")
+        return self._plugins[name]
+    
+    def load_from_module(self, module_path: str) -> None:
+        """Dynamically import a module from a string path."""
+        try:
+            module = importlib.import_module(module_path)
+            # Register all functions marked with @register decorator
+            for name in dir(module):
+                obj = getattr(module, name)
+                if callable(obj) and hasattr(obj, "_is_plugin"):
+                    self.register(f"{module_path}.{name}", obj)
+        except ImportError as e:
+            print(f"Could not load plugin module {module_path}: {e}")
+
+registry = PluginRegistry()
+
+def register(func: Callable) -> Callable:
+    """Decorator to mark a function as a plugin."""
+    func._is_plugin = True
+    return func
+
+@register
+def my_plugin():
+    return "Plugin output!"
+
+registry.register("manual_plugin", my_plugin)
+
+# Package initialization and side effects
+"""
+__init__.py is executed when the package is imported.
+This can be used for:
+- Setting up package-level configuration
+- Re-exporting selected names for convenience
+- Initializing module state
+- Performing version checks
+
+# Example: making submodules conveniently accessible
+# mypackage/__init__.py:
+from . import utils      # import mypackage.utils
+from .core import API    # import mymymodule.API
+from .utils import helper # from mypackage import helper
+
+__version__ = "1.0.0"
+"""
+
+# Module vs package — the filesystem is the namespace
+"""
+mypackage/
+    __init__.py      # The package itself — a module named 'mypackage'
+    core.py          # mypackage.core
+    utils.py         # mypackage.utils
+    subpackage/
+        __init__.py  # mypackage.subpackage
+        helpers.py   # mypackage.subpackage.helpers
+"""
+
+# Import variants and namespace effects
+import math  # Creates 'math' in local namespace
+from math import pi, sqrt  # Creates 'pi' and 'sqrt' directly
+from math import *  # Creates all public names — avoid in production code
+
+# Understanding sys.modules — the import cache
+import sys
+def show_module_cache():
+    """Show how Python's import system caches modules."""
+    print(f"'math' in sys.modules: {'math' in sys.modules}")
+    print(f"'sys' in sys.modules: {'sys' in sys.modules}")
+    
+    # Reload a module (not recommended in production)
+    # importlib.reload(math)  # Re-executes math module, updates in place
+
+# Exposing a consistent API — the facade pattern in __init__.py
+"""
+# mylibrary/__init__.py — Facade over complex internals
+
+from .internal.complex_core import ComplexClass as _ComplexClass
+from .internal.helpers import (
+    useful_func as _useful_func,
+    another_helper as _another_helper,
+)
+from .constants import MAX_SIZE, DEFAULT_TIMEOUT
+
+__all__ = ["ComplexClass", "useful_func", "MAX_SIZE", "DEFAULT_TIMEOUT", "setup"]
+
+def setup(config: dict):
+    # Package-level initialization
+    _useful_func(config)
+    _another_helper(config)
+
+class ComplexClass(_ComplexClass):
+    # Wrap or subclass the internal class with a cleaner interface
+    pass
+
+def useful_func(*args, **kwargs):
+    # Add wrapper behavior if needed
+    return _useful_func(*args, **kwargs)
+"""
+```
+
+The `__all__` variable is the module's explicit public API declaration. Without it, `from module import *` imports all public names (those not starting with `_`). With it, only the listed names are exported. `__all__` is a contract with downstream users about what they can depend on.
+
+## Why It Matters
+
+Descartes' analytical method only works if the parts are genuinely independent. If module A and module B both depend on each other's internals, you can't verify them independently — and you lose the ability to reason about the system by decomposition. The discipline of module boundaries is therefore not aesthetic — it is epistemological. A well-designed module boundary is one where you can understand the module by studying only its interface, not its implementation.
+
+Python's module system enforces this discipline through naming conventions (`_` prefix for private) and the explicit `__all__` mechanism. But these are conventions, not constraints — Python trusts you to honour the boundaries you've drawn.
+
+## Advanced Patterns
+
+```python
+import sys
+import importlib
+import importlib.util
+from pathlib import Path
+from typing import Optional
+
+# Lazy imports — defer expensive imports until actually needed
+class LazyModule:
+    """Lazy module wrapper — imports only when first attribute is accessed."""
+    
+    def __init__(self, module_name: str):
+        self._module_name = module_name
+        self._module: Optional[object] = None
+    
+    @property
+    def module(self):
+        if self._module is None:
+            self._module = importlib.import_module(self._module_name)
+        return self._module
+    
+    def __getattr__(self, name):
+        return getattr(self.module, name)
+
+# Usage: import expensive library only when first used
+numpy = LazyModule("numpy")  # No actual import yet
+result = numpy.array([1, 2, 3])  # Actual import happens here
+
+# Import from arbitrary path — useful for plugins and scripts
+def import_from_path(module_name: str, file_path: Path):
+    """Import a Python file from an arbitrary path as a module."""
+    spec = importlib.util.spec_from_file_location(module_name, file_path)
+    if spec and spec.loader:
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[module_name] = module
+        spec.loader.exec_module(module)
+        return module
+    raise ImportError(f"Could not load {file_path} as {module_name}")
+
+# Example: loading a plugin from a user-provided file
+# plugin_module = import_from_path("user_plugin", Path("/path/to/plugin.py"))
+
+# Module-level configuration pattern
+"""
+# config.py — module used for package-wide configuration
+import os
+
+_DEBUG = os.environ.get("PACKAGE_DEBUG", "0") == "1"
+_DEFAULT_TIMEOUT = float(os.environ.get("PACKAGE_TIMEOUT", "30.0"))
+
+def set_debug(value: bool):
+    global _DEBUG
+    _DEBUG = value
+
+def is_debug() -> bool:
+    return _DEBUG
+
+__all__ = ["set_debug", "is_debug", "DEFAULT_TIMEOUT"]
+DEFAULT_TIMEOUT = _DEFAULT_TIMEOUT
+"""
+
+# Package data access — finding resources within a package
+"""
+import importlib.resources as resources
+
+# In Python 3.9+
+def get_package_data(package_name: str, resource_name: str) -> bytes:
+    ref = resources.files(package_name) / resource_name
+    return ref.read_bytes()
+
+# Or for text files:
+def get_package_text(package_name: str, resource_name: str) -> str:
+    ref = resources.files(package_name) / resource_name
+    return ref.read_text(encoding="utf-8")
+
+# Usage in a library:
+# schema = get_package_text("mylibrary", "schemas/user_schema.json")
+"""
+
+# Namespace packages — splitting a package across multiple distributions
+"""
+# PEP 420 — implicit namespace packages, no __init__.py required
+# mynamespace/
+#     module_a/  — distributed as package-a
+#         mynamespace/__init__.py
+#         mynamespace/module_a.py
+#     module_b/  — distributed as package-b
+#         mynamespace/__init__.py  (can be empty)
+#         mynamespace/module_b.py
+
+# Both packages contribute to the same mynamespace package
+# Allows a package to be split across multiple distributions
+"""
+```
+
+Lazy imports (`LazyModule`) solve the problem of slow import times for optional dependencies. If your package can work without NumPy but is faster with it, you don't want every import of your package to wait for NumPy to load. A lazy import defers the `importlib.import_module` call until the module is first used.
+
+## Reflection Prompts
+
+- Descartes' method says "verify each part independently." Python's module system provides the mechanism for this verification, but Python doesn't *enforce* module independence — you can freely import from any module's internals. What are the consequences of this freedom? When should you respect module boundaries even when Python doesn't prevent you from crossing them?
+- `__all__` is a list of strings — a protocol that Python doesn't enforce. You can define `__all__` and then export something not in it, or vice versa. What does this tell us about the relationship between Python's philosophy (we're all consenting adults) and the practical needs of large codebases?
+- Namespace packages (PEP 420) allow a single package name to be contributed by multiple distributions. What are the implications for package versioning and dependency management? How do you know which distribution provided which submodule?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

@@ -1,0 +1,71 @@
+# Layer 2 — environment-setup
+
+## How It Actually Works
+Python environment management in modern Python revolves around three concepts: the interpreter (the Python runtime itself), virtual environments (isolated installations per project), and package managers (pip, conda, poetry). When you install a package, pip downloads it from PyPI and places it in the `site-packages` directory of the active environment's interpreter. Multiple projects can have different versions of the same package without conflict, as long as they're in different virtual environments.
+
+The `python` command resolves to whichever interpreter appears first in your system's PATH. Creating a virtual environment with `python -m venv` or `conda create` installs a fresh interpreter copy and creates `Scripts/` (Windows) or `bin/` (Unix) directories with symlinks or copies of that interpreter.
+
+## Code Examples with Output
+
+```bash
+# Check all installed packages and their versions
+pip freeze
+# Output:
+# certifi==2023.7.22
+# charset-normalizer==3.3.0
+# idna==3.4
+# requests==2.31.0
+# urllib3==2.0.7
+
+# Export to requirements file
+pip freeze > requirements.txt
+
+# Install exactly those versions elsewhere
+pip install -r requirements.txt
+
+# Upgrade pip itself (always do this first in a new venv)
+python -m pip install --upgrade pip
+
+# Show where pip installs packages
+pip show requests
+# Location: c:\users\you\envs\myproject\lib\site-packages
+```
+
+```python
+# In code: detect if running in a virtual environment
+import sys
+import os
+
+def in_virtualenv():
+    return (hasattr(sys, 'real_prefix') or 
+            (hasattr(sys, 'base_prefix') and sys.base_prefix != sys.prefix))
+
+print(in_virtualenv())  # True if inside a venv, False otherwise
+
+# Check Python version at runtime
+import sys
+print(f"Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}")
+# Output: Python 3.11.4
+
+# sys.path — where Python looks for modules
+print(sys.path[:3])
+# ['', 'C:\\Users\\...', 'C:\\Users\\...\\lib\\site-packages']
+```
+
+## Common Patterns
+- **Project-specific venv**: One virtual environment per project, activated in the project directory.
+- **requirements.txt with pinned versions**: Freeze exact versions for reproducible installs.
+- **pyproject.toml for modern projects**: Declares build system and dependencies without a requirements.txt.
+- **conda for data science**: Conda manages non-Python dependencies (CUDA, BLAS) that pip cannot handle.
+
+## Edge Cases
+- **System site-packages**: `venv --system-site-packages` preserves access to globally installed packages.
+- **Non-existent Python**: If `python` isn't in PATH, `py -3` on Windows or `/path/to/python3` on Unix works.
+- **Broken venv**: Sometimes copying or moving a venv breaks symlinks — delete and recreate from scratch.
+
+## Reflection Prompts
+- What happens to existing packages when you create a new virtual environment? Where do they come from?
+- If `pip install requests` succeeds but `import requests` fails, what might be wrong?
+- How does `PYTHONPATH` modify the module search path, and when might you need to set it?
+---
+*Layer 2 established: interpreter resolution, virtual environment internals, pip mechanics, sys.path.*

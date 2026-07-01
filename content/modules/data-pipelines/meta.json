@@ -1,0 +1,41 @@
+{
+  "moduleId": "data-pipelines",
+  "tier": 3,
+  "title": "Data Pipelines: Channelling Information Flow",
+  "philosophyAnchor": {
+    "thinker": "Claude E. Shannon",
+    "work": "A Mathematical Theory of Communication",
+    "year": 1948,
+    "connection": "Shannon's model of communication consists of a source, a transmitter, a channel, a receiver, and a destination — a pipeline for information. Data pipelines are the engineering realisation of Shannon's model: staged transformations of data from source to destination, where each stage may filter, enrich, or reshape the data flowing through it.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [
+    3,
+    4,
+    5
+  ],
+  "vygotskyZone": {
+    "min": 2,
+    "max": 4
+  },
+  "prerequisiteModules": [
+    "csv-and-json",
+    "generators-and-iterators"
+  ],
+  "estimatedDurationMinutes": {
+    "layer1": 35,
+    "layer2": 55,
+    "layer3": 80
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Pipelines as composed Turing machines — each stage a separate machine, connected by tape (data flow).",
+    "feynman": "A particle accelerator as a pipeline: atoms enter raw and exit transformed, passing through sequential processing stages.",
+    "darwin": "Food chains as pipelines: energy flows through trophic levels, transformed at each stage by the organisms that consume and are consumed."
+  },
+  "socraticQuestions": [
+    "What is the difference between a pipeline that processes data in batch versus one that processes it streaming?",
+    "How does backpressure in a data pipeline relate to Shannon's concept of channel capacity?",
+    "Why are generators particularly well-suited for pipeline design?"
+  ]
+}

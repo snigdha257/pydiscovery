@@ -1,0 +1,40 @@
+{
+  "moduleId": "decorators-advanced",
+  "tier": 3,
+  "title": "Decorators Advanced: Meta-Patterns of Modification",
+  "philosophyAnchor": {
+    "thinker": "Alonzo Church",
+    "work": "Lambda Calculus",
+    "year": 1936,
+    "connection": "Church's lambda calculus introduced higher-order functions — functions that take functions as arguments and return functions as results. Decorators are the Pythonic implementation of this principle: they are meta-functions that modify the behaviour of other functions without changing their code, treating functions themselves as manipulable data.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [
+    3,
+    4,
+    5
+  ],
+  "vygotskyZone": {
+    "min": 2,
+    "max": 4
+  },
+  "prerequisiteModules": [
+    "closures-and-decorators"
+  ],
+  "estimatedDurationMinutes": {
+    "layer1": 30,
+    "layer2": 55,
+    "layer3": 90
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Decorators as universal Turing machine modifiers — a single mechanism that can alter any program's behaviour by wrapping its execution.",
+    "feynman": "Feynman diagrams in physics: decorators as vertices that modify particle paths without changing the underlying interaction rules.",
+    "darwin": "Epigenetic modification: decorators change gene expression without changing DNA sequence, just as decorators change function behaviour without changing function code."
+  },
+  "socraticQuestions": [
+    "How does functools.wraps solve the problem of decorator metata — what information is lost and how is it recovered?",
+    "What is the difference between a decorator that returns a wrapper function and one that replaces the original function entirely?",
+    "How do class-based decorators differ from function-based decorators, and when would you choose each?"
+  ]
+}

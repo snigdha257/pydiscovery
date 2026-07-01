@@ -1,0 +1,127 @@
+# Layer 3 — sql-advanced
+
+## Philosophical / Historical Connection
+
+Gottfried Wilhelm Leibniz's *Calculus Ratiocinator* (c. 1650) envisioned two great inventions: a *characteristica universalis* — a universal symbolic language capable of expressing all knowledge — and a *calculus ratiocinator* — a symbolic calculus for mechanically deriving conclusions from premises. Leibniz dreamed that once knowledge was expressed in this perfect language, all disputes could be settled by calculation: "let us calculate."
+
+SQL is the closest computing has come to this dream. It is a *declarative* language: you specify what you want in symbolic terms — `SELECT name, AVG(revenue) FROM sales GROUP BY name HAVING AVG(revenue) > 1000` — without specifying the algorithm by which the database engine retrieves it. The query planner is the *calculus ratiocinator*, mechanically deriving the optimal execution plan from your symbolic specification. Different databases, using different algorithms, can return the same result from the same query — just as Leibniz predicted, the symbol manipulation is independent of the computation.
+
+## Real-World Applications
+
+Advanced SQL queries combine window functions, CTEs, and set operations to answer questions that would otherwise require multi-pass Python processing. Consider a financial analytics query computing running totals, period-over-period growth, and cohort retention in a single statement:
+
+```sql
+WITH
+  -- Step 1: monthly revenue per customer
+  monthly_revenue AS (
+    SELECT
+      customer_id,
+      DATE_TRUNC('month', order_date) AS month,
+      SUM(amount) AS revenue
+    FROM orders
+    WHERE status = 'completed'
+    GROUP BY customer_id, DATE_TRUNC('month', order_date)
+  ),
+
+  -- Step 2: running cumulative revenue and customer count
+  running_metrics AS (
+    SELECT
+      customer_id,
+      month,
+      revenue,
+      SUM(revenue) OVER (
+        PARTITION BY customer_id
+        ORDER BY month
+        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+      ) AS cumulative_revenue,
+      COUNT(*) OVER (
+        PARTITION BY customer_id
+        ORDER BY month
+        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+      ) AS months_active,
+      -- Month-over-month growth
+      revenue - LAG(revenue, 1) OVER (
+        PARTITION BY customer_id ORDER BY month
+      ) AS mom_change,
+      -- Percent of cohort revenue this customer represents
+      revenue * 100.0 / SUM(revenue) OVER (PARTITION BY month) AS revenue_share
+    FROM monthly_revenue
+  ),
+
+  -- Step 3: cohort retention analysis (which month # in lifecycle each row is)
+  cohort_analysis AS (
+    SELECT
+      customer_id,
+      month,
+      cumulative_revenue,
+      ROW_NUMBER() OVER (
+        PARTITION BY customer_id ORDER BY month
+      ) AS lifecycle_month,
+      mom_change,
+      revenue_share,
+      -- Flag if customer churned (gap > 1 month)
+      CASE
+        WHEN month - LAG(month, 1) OVER (PARTITION BY customer_id ORDER BY month) > INTERVAL '35 days'
+        THEN 1 ELSE 0
+      END AS churn_flag
+    FROM running_metrics
+  )
+
+-- Final: summarise churn by lifecycle stage
+SELECT
+  lifecycle_month,
+  COUNT(*) AS customers,
+  SUM(churn_flag) AS churned_count,
+  ROUND(100.0 * SUM(churn_flag) / COUNT(*), 2) AS churn_rate_pct
+FROM cohort_analysis
+GROUP BY lifecycle_month
+ORDER BY lifecycle_month;
+```
+
+## Why It Matters
+
+Leibniz's vision was that the hardest part of reasoning — finding the right path from premises to conclusion — could be automated. SQL's query planner does exactly this: given a declarative specification, it searches the space of possible execution plans and picks the one with the lowest estimated cost. Understanding how the planner works is the key to understanding why the same SQL can run in milliseconds or minutes.
+
+The philosophical payoff is this: a declarative language separates *what you want* from *how you get it*, just as Leibniz separated the characteristica (representation) from the calculus ratiocinator (computation). This separation is why SQL remains relevant decades after its invention — it abstracts over the algorithm, not just the data structure.
+
+## Advanced Patterns
+
+**Pivot/unpivot** for cross-tabulation without pandas:
+
+```sql
+-- Convert long format to wide: one column per product category
+SELECT *
+FROM monthly_revenue
+PIVT (
+  revenue
+  FOR category IN ([Electronics], [Clothing], [Food], [Books])
+);
+```
+
+**Recursive CTEs** for graph traversal ( organisational hierarchies, trees):
+
+```sql
+WITH RECURSIVE org_chart AS (
+    -- Base case: top of hierarchy
+    SELECT id, name, manager_id, 0 AS depth, name AS path
+    FROM employees
+    WHERE manager_id IS NULL
+
+    UNION ALL
+
+    -- Recursive case: subordinates
+    SELECT e.id, e.name, e.manager_id, oc.depth + 1, oc.path || ' > ' || e.name
+    FROM employees e
+    JOIN org_chart oc ON e.manager_id = oc.id
+)
+SELECT depth, path FROM org_chart ORDER BY path;
+```
+
+## Reflection Prompts
+
+- Leibniz wanted a universal language that would end disputes through calculation. SQL has achieved something similar for data questions — but what kinds of questions *cannot* be expressed in SQL, and what does that tell us about the limits of symbolic reasoning?
+- The query planner is a *calculus ratiocinator* — it mechanically searches the space of execution plans. When you add an index, you change the cost model the planner uses. Is adding an index more like teaching the calculator a new operation, or more like changing the rules of arithmetic?
+- Recursive CTEs let SQL traverse trees and graphs. What does it mean that a relational language — built on unordered sets — can express recursive tree traversal? Does this refute or confirm Leibniz's vision?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

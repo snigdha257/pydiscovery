@@ -1,0 +1,97 @@
+# Layer 2 — the-zen-of-python
+
+## How Python Enforces the Zen
+
+The Zen is not just a poem. It is embedded in Python's design mechanisms — the syntax rules, standard library decisions, and the community conventions that have evolved around the language.
+
+## The EIBTI Principle: There Should Be One Obvious Way
+
+Python follows **EIBTI** — "Explicit Is Better Than Implicit" — which connects to **TOOWTDI** — "There Should Be One Obvious Way To Do It." This is a deliberate choice to reduce the cognitive burden on readers.
+
+Compare this to Perl's TIMTOWTDI — "There Is More Than One Way To Do It" — which empowers experts but burdens learners. Python chose the opposite trade-off.
+
+This manifests in the standard library:
+
+```python
+# The obvious way
+lines = file.readlines()
+
+# Also works, but not the obvious one
+lines = list(file)
+
+# And also works...
+lines = [line for line in file]
+```
+
+All three are valid. But `readlines()` is the *named* way. It appears in documentation, tutorials, and Stack Overflow. Consistency here reduces "which of the 12 ways do I use?" paralysis.
+
+## The Design of `import this`
+
+`import this` is not a normal module. Run:
+
+```python
+import this
+```
+
+Then inspect it:
+
+```python
+import this
+print(this.__file__)  # Points to the zen.py embedded in the standard library
+```
+
+The Zen itself is stored as an aesop — a short poem. You can read the source:
+
+```python
+import inspect
+print(inspect.getsource(this))
+```
+
+You will see the poem encoded with a Caesar cipher (ROT13). This is intentional: a small joke, but one that doesn't affect the experience of reading it in the REPL. The Zen is both serious and light.
+
+## Namespacing and Explicit Imports
+
+Python's `import` statement is explicitly better than `from module import *`:
+
+```python
+# Less explicit — where did `something` come from?
+from os import *
+something()  # os.something or sys.something?
+
+# More explicit — the origin is unambiguous
+import os
+os.something()
+```
+
+PEP 8, Python's official style guide, explicitly recommends `import os` over `from os import *` except in specific cases. The Zen is encoded in the style guide, which is encoded in tooling (black, ruff, flake8).
+
+## Gabriel's "Worse is Better"
+
+Richard Gabriel's 1989 essay "Worse is Better" describes a design philosophy where simplicity of implementation matters more than completeness of specification. The "worse" solution — simpler, smaller, more implementable — often wins because it gets used.
+
+Python's philosophy aligns with this: the reference implementation (CPython) is the specification. If something is hard to implement simply, Python often *doesn't add it* — or adds it later, once a clean implementation is found.
+
+This is why Python didn't have type hints for its first 20+ years. The clean implementation of generics (type hints) required years of work. "Worse is better" is patience with design.
+
+## The `__name__ == "__main__"` Convention
+
+There is exactly one obvious way to make a Python file runnable as a script:
+
+```python
+def main():
+    do_work()
+
+if __name__ == "__main__":
+    main()
+```
+
+This is a community convention. Python's interpreter does not require it. But it is the one obvious way — and PEP 338, PEP 263, and countless tutorials all converge on it. The Zen is a self-reinforcing convention.
+
+## Reflection Prompts
+
+- Why does Python have only one obvious way to do things? What are the trade-offs compared to TIMTOWTDI languages?
+- How does the `__name__ == "__main__"` convention demonstrate the Zen in practice?
+
+---
+
+*Layer 2 established: the mechanisms — language design choices, community conventions, and tooling — that encode the Zen as enforceable rules.*

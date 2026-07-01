@@ -1,0 +1,55 @@
+# Layer 1 — regular-expressions
+
+## Concept Framing
+Regular expressions (regex) are a formal language for describing patterns in text — sequences of characters that encode rules for matching strings. They are the most powerful tool for text processing in Python: finding, extracting, validating, and transforming text based on structural patterns rather than exact matches.
+
+## Concrete Familiar Analogies
+- **A recipe vs exact ingredients**: "2 cups flour" is exact. A pattern like `\d+ cups? flour` is a rule that matches "2 cups flour" or "1 cup flour" without needing to know the exact quantity in advance.
+- **A search warrant with blanks**: "Search [location] for [evidence type]" — the blanks are wildcards matching any content that fits the description. Regex is a search warrant with precisely defined blanks.
+- **A word puzzle**: "Words ending in 'ing'" is a pattern. "Words starting with a capital and ending with a period" is another. Regex encodes these patterns formally.
+
+## Key Vocabulary
+- **Pattern**: A regex string that defines a search rule — e.g., `\d{3}-\d{4}` matches phone numbers.
+- **Match object**: The result of a successful regex search — contains the matched text and position information.
+- **Raw string**: A string prefixed with `r` — `r"\d+"` — where backslashes are treated literally, essential for regex patterns.
+- **re module**: Python's built-in module for working with regular expressions.
+- **Character class**: `[abc]` matches any single character in the set; `\d`, `\w`, `\s` are shorthand classes for digits, word characters, and whitespace.
+
+## Engagement Prompt
+Try this in a REPL: `import re; re.findall(r"\d+", "There are 3 apples and 5 oranges")`. What do you get? Now try: `re.sub(r"\d+", "many", "There are 3 apples")`. What happened to the "3"? Now try matching an email: `re.search(r"[\w.+-]+@[\w.-]+", "Contact: alice@example.com")`. What did it find?
+
+## Brief Worked Example
+
+```python
+import re
+
+# Basic pattern matching
+text = "Call us at 555-1234 or 555-5678"
+phone_pattern = r"\d{3}-\d{4}"
+matches = re.findall(phone_pattern, text)
+print(matches)  # ['555-1234', '555-5678']
+
+# Compiling for repeated use
+email_regex = re.compile(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}")
+text = "Email alice@corp.com or bob@startup.io"
+emails = email_regex.findall(text)
+print(emails)  # ['alice@corp.com', 'bob@startup.io']
+
+# Group extraction
+log = "2024-01-15 ERROR: Connection refused"
+log_pattern = r"(\d{4}-\d{2}-\d{2}) (\w+): (.+)"
+match = re.match(log_pattern, log)
+if match:
+    date, level, message = match.groups()
+    print(f"{level} on {date}: {message}")
+
+# Validation with fullmatch
+def is_valid_phone(number):
+    return bool(re.fullmatch(r"\d{3}-\d{4}", number))
+
+print(is_valid_phone("555-1234"))  # True
+print(is_valid_phone("555-123"))   # False
+```
+
+---
+*Layer 1 established: regex basics, character classes, findall, match, fullmatch, groups.*

@@ -1,0 +1,252 @@
+# Layer 3 — decorators-advanced
+
+## Philosophical / Historical Connection
+
+Church's lambda calculus (1936) introduced the idea that functions are *first-class values* — they can be passed as arguments to other functions, returned as results, and composed freely. This was not merely a technical convenience; it was a foundational insight about the nature of computation itself. A function that takes functions as arguments and returns functions is a *higher-order* function — a meta-function. Church showed that all of mathematics could be expressed through this simple mechanism.
+
+Decorators are Python's most visible implementation of Church's principle. A decorator is a higher-order function that takes a function as input and returns a modified function as output. But it does more than that: it *transforms* the function's behaviour without touching its code. The decorated function has the same interface but different semantics. This is Church's idea made executable: functions are manipulable objects, and the manipulation can happen *after* the function is defined.
+
+## Real-World Applications
+
+Advanced decorator patterns go far beyond `@staticmethod` and `@property`. Real-world systems use decorators for cross-cutting concerns — logging, caching, rate-limiting, instrumentation — that would otherwise require duplicating boilerplate across hundreds of functions:
+
+```python
+import functools
+import time
+import hashlib
+from typing import Callable, Any, Optional
+from dataclasses import dataclass
+import asyncio
+
+def memoize(func: Callable) -> Callable:
+    """Cache results based on function arguments — a higher-order function as storage."""
+    cache = {}
+    
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        # Create a cache key from args and kwargs
+        key = (args, tuple(sorted(kwargs.items())))
+        
+        if key not in cache:
+            cache[key] = func(*args, **kwargs)
+        
+        return cache[key]
+    
+    # Expose cache for inspection/debugging
+    wrapper.cache = cache
+    wrapper.cache_clear = lambda: cache.clear()
+    return wrapper
+
+def rate_limit(max_calls: int, period: float) -> Callable:
+    """Rate limit decorator using a sliding window."""
+    calls: list[float] = []
+    
+    def decorator(func: Callable) -> Callable:
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            now = time.monotonic()
+            # Remove calls outside the window
+            while calls and calls[-1] <= now - period:
+                calls.pop()
+            
+            if len(calls) >= max_calls:
+                wait_time = period - (now - calls[-1])
+                if wait_time > 0:
+                    time.sleep(wait_time)
+                    return wrapper(*args, **kwargs)  # Retry after waiting
+            
+            calls.insert(0, now)
+            return func(*args, **kwargs)
+        
+        return wrapper
+    return decorator
+
+def retry(max_attempts: int = 3, delay: float = 1.0, exceptions: tuple = (Exception,)):
+    """Retry decorator with exponential backoff."""
+    def decorator(func: Callable) -> Callable:
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            last_exception = None
+            for attempt in range(max_attempts):
+                try:
+                    return func(*args, **kwargs)
+                except exceptions as e:
+                    last_exception = e
+                    if attempt < max_attempts - 1:
+                        wait = delay * (2 ** attempt)
+                        time.sleep(wait)
+            raise last_exception
+        return wrapper
+    return decorator
+
+def log_calls(logger: Callable[[str], None] = print):
+    """Log function calls with arguments and return values."""
+    def decorator(func: Callable) -> Callable:
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            logger(f"→ {func.__name__}({args}, {kwargs})")
+            try:
+                result = func(*args, **kwargs)
+                logger(f"← {func.__name__} → {result!r}")
+                return result
+            except Exception as e:
+                logger(f"✗ {func.__name__} raised {type(e).__name__}: {e}")
+                raise
+        return wrapper
+    return decorator
+
+# Combining decorators — order matters!
+@memoize
+@log_calls()
+@rate_limit(max_calls=5, period=2.0)
+def expensive_computation(n: int) -> int:
+    """Computation that should be cached, logged, and rate-limited."""
+    time.sleep(0.5)  # Simulate expensive work
+    return n * n
+
+# The call chain: rate_limit → log_calls → memoize → expensive_computation
+# When cached: rate_limit → log_calls → memoize (returns cached)
+print(expensive_computation(10))  # Full computation
+print(expensive_computation(10))  # Cached — no computation, no rate limiting hit
+```
+
+The `functools.wraps` decorator is critical here: without it, the decorated function would lose its `__name__`, `__doc__`, and other metadata, breaking introspection tools and potentially confusing decorators further up the chain.
+
+## Why It Matters
+
+The decorator pattern is a form of *aspect-oriented programming* — a way of attaching behaviour to functions without modifying their code. This matters because some concerns (logging, caching, authentication) are *cross-cutting*: they affect almost every function in a system but aren't naturally part of any single function's core logic. Without decorators, you would need to add this boilerplate to every function manually, creating a maintenance nightmare and violating the DRY principle.
+
+Church's lambda calculus showed that higher-order functions are sufficient to express all computation. Decorators show that they are also sufficient to express all the *infrastructure* around computation — the pre-processing, post-processing, and interleaving of behaviour that makes real systems robust and observable.
+
+## Advanced Patterns
+
+```python
+import functools
+import asyncio
+from typing import TypeVar, Generic, Optional
+from dataclasses import dataclass
+import time
+
+F = TypeVar('F')
+T = TypeVar('T')
+
+# Class-based decorator with state — for complex stateful decorators
+class CircuitBreaker:
+    """Circuit breaker as a stateful decorator — opens after consecutive failures."""
+    
+    def __init__(self, failure_threshold: int = 5, timeout: float = 60.0):
+        self.failure_threshold = failure_threshold
+        self.timeout = timeout
+        self.failures = 0
+        self.last_failure_time: Optional[float] = None
+        self.state = "closed"  # closed | open | half-open
+    
+    def call(self, func: Callable, *args, **kwargs):
+        if self.state == "open":
+            if time.time() - self.last_failure_time > self.timeout:
+                self.state = "half-open"
+            else:
+                raise RuntimeError("Circuit breaker is OPEN")
+        
+        try:
+            result = func(*args, **kwargs)
+            if self.state == "half-open":
+                self.state = "closed"
+                self.failures = 0
+            return result
+        except Exception as e:
+            self.failures += 1
+            self.last_failure_time = time.time()
+            if self.failures >= self.failure_threshold:
+                self.state = "open"
+            raise
+
+# Decorator that can wrap both sync and async functions
+def async_or_sync(func: Callable) -> Callable:
+    """Decorator that handles both async and sync functions identically."""
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        if asyncio.iscoroutinefunction(func):
+            return asyncio.run(func(*args, **kwargs))
+        return func(*args, **kwargs)
+    return wrapper
+
+# Stacked decorators: a decorator factory that composes multiple decorators
+from typing import List
+
+class DecoratorStack:
+    """Composable stack of decorators — applies them in order, like a pipeline."""
+    
+    def __init__(self, *decorators: Callable[[Callable], Callable]):
+        self.decorators = list(decorators)
+    
+    def add(self, decorator: Callable[[Callable], Callable]) -> "DecoratorStack":
+        return DecoratorStack(*self.decorators, decorator)
+    
+    def apply_to(self, func: Callable) -> Callable:
+        """Apply decorators in reverse order (outermost first = innermost last)."""
+        result = func
+        for decorator in reversed(self.decorators):
+            result = decorator(result)
+        return result
+    
+    def __call__(self, func: Callable) -> Callable:
+        return self.apply_to(func)
+
+# Usage
+stack = (DecoratorStack()
+    .add(log_calls())
+    .add(memoize)
+    .add(lambda f: retry(max_attempts=3)(f)))
+
+@stack
+def compute_with_allDecorators(x: int) -> int:
+    return x * 2 + 1
+
+# Descriptor-based decorator — operates at the class attribute level
+class validated_field:
+    """Descriptor that validates assignments — a decorator for attributes."""
+    
+    def __init__(self, validator: Callable[[Any], bool], error_message: str):
+        self.validator = validator
+        self.error_message = error_message
+        self.name = None
+    
+    def __set_name__(self, owner, name):
+        self.name = name
+    
+    def __get__(self, obj, objtype=None):
+        if obj is None:
+            return self
+        return obj.__dict__.get(self.name)
+    
+    def __set__(self, obj, value):
+        if not self.validator(value):
+            raise ValueError(f"{self.name}: {self.error_message} (got {value!r})")
+        obj.__dict__[self.name] = value
+
+class Person:
+    name = validated_field(
+        validator=lambda s: isinstance(s, str) and 1 <= len(s) <= 100,
+        error_message="must be a 1-100 character string"
+    )
+    age = validated_field(
+        validator=lambda n: isinstance(n, int) and 0 <= n <= 150,
+        error_message="must be an integer between 0 and 150"
+    )
+
+# person = Person()
+# person.name = ""  # Raises: name: must be a 1-100 character string (got '')
+# person.age = 200  # Raises: age: must be an integer between 0 and 150 (got 200)
+```
+
+The descriptor-based `validated_field` is particularly interesting: it is a decorator that operates at the *attribute* level rather than the function level. The `__set_name__` protocol (Python 3.6+) lets the descriptor know its own name at the point of class definition, enabling better error messages that name the offending field.
+
+## Reflection Prompts
+
+- Church showed that lambda calculus is computationally equivalent to the Turing machine — two formulations of the same underlying concept. If decorators are higher-order functions, what class of computations can they express that ordinary functions cannot? Are there computations that decorators *cannot* capture?
+- Stacked decorators apply in a specific order: the outermost decorator wraps the innermost first. How does this order interact with concerns like logging (which wants to be outermost, to see the full call chain) and caching (which wants to be innermost, to avoid recomputing before logging runs)?
+- The `validated_field` descriptor shows that "decorator" is really just a name for "higher-order modification." What other Python mechanisms have a similar "take something, return something modified" structure?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

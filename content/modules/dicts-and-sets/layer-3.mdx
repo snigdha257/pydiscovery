@@ -1,0 +1,140 @@
+# Layer 3 — dicts-and-sets
+
+## Dicts as Data Structures: Beyond Simple Lookup
+
+A Python dict is not just a "key-value store" — it is a fundamental data structure that enables several powerful programming patterns.
+
+### Default Dictionaries: Handling Missing Keys
+
+The `collections.defaultdict` creates a dict that provides a default value for missing keys:
+
+```python
+from collections import defaultdict
+
+# Count word frequencies
+text = "the cat sat on the mat and the cat was happy"
+word_counts = defaultdict(int)  # Default value for missing keys is int() = 0
+
+for word in text.split():
+    word_counts[word] += 1  # Automatic initialisation for new keys
+
+print(dict(word_counts))
+# {'the': 3, 'cat': 2, 'sat': 1, 'on': 1, 'mat': 1, 'and': 1, 'was': 1, 'happy': 1}
+```
+
+Without `defaultdict`, you would need: `if word not in counts: counts[word] = 0` before each increment.
+
+### Dicts as Sparse Matrices
+
+In scientific computing, most entries in a matrix might be zero. Storing all entries is wasteful. A dict-based sparse matrix stores only non-zero entries:
+
+```python
+# (row, col) -> value
+sparse_matrix = {
+    (0, 2): 1.0,
+    (1, 1): 2.5,
+    (3, 0): -1.0,
+    # Most entries are 0 — not stored
+}
+
+def get(sparse, row, col, default=0.0):
+    return sparse.get((row, col), default)
+```
+
+This is O(1) lookup with O(k) storage where k is the number of non-zero entries.
+
+### Sets in Algorithm Design
+
+Sets provide O(1) membership testing — this makes them powerful for graph algorithms:
+
+```python
+# Detect a cycle in a directed graph (DFS with visited set)
+def has_cycle(graph, node, visiting, visited):
+    """
+    graph: dict mapping node -> list of neighbours
+    visiting: nodes currently in the recursion stack
+    visited: fully explored nodes
+    """
+    if node in visited:
+        return False
+    if node in visiting:
+        return True  # Found a back-edge = cycle
+
+    visiting.add(node)
+    for neighbour in graph.get(node, []):
+        if has_cycle(graph, neighbour, visiting, visited):
+            return True
+    visiting.remove(node)
+    visited.add(node)
+    return False
+```
+
+The `visited` and `visiting` sets are used for O(1) membership checks on every step — without them, the algorithm would be O(n) per step.
+
+## Dict Views: Windows onto the Data
+
+Python dict provides three **view objects** — dynamic windows onto the underlying data:
+
+```python
+d = {"a": 1, "b": 2, "c": 3}
+
+print(d.keys())    # dict_keys(['a', 'b', 'c'])
+print(d.values())  # dict_values([1, 2, 3])
+print(d.items())   # dict_items([('a', 1), ('b', 2), ('c', 3)])
+
+# Views are dynamic — they reflect changes to the dict
+d["d"] = 4
+print(d.keys())    # dict_keys(['a', 'b', 'c', 'd'])
+
+# Iterating over views is efficient — no copying
+for key, value in d.items():
+    print(f"{key}: {value}")
+```
+
+## The Dict Comprehension
+
+Analogous to list comprehensions, dict comprehensions build dicts compactly:
+
+```python
+# Word length map
+words = ["apple", "banana", "cherry", "date"]
+lengths = {word: len(word) for word in words}
+# {'apple': 5, 'banana': 6, 'cherry': 6, 'date': 4}
+
+# Invert a dict
+original = {"a": 1, "b": 2, "c": 1}
+inverted = {v: k for k, v in original.items()}
+# {1: 'c', 2: 'b'}  — note: later keys overwrite earlier ones with same value
+```
+
+## Memory and Performance Characteristics
+
+The hash table implementation gives dicts and sets their performance profile:
+
+| Operation | Average | Worst |
+|-----------|---------|-------|
+| Get item `d[k]` | O(1) | O(n) |
+| Set item `d[k]=v` | O(1) | O(n) |
+| Delete `del d[k]` | O(1) | O(n) |
+| Membership `k in d` | O(1) | O(n) |
+| Iterate all items | O(n) | O(n) |
+
+The worst case (O(n)) occurs when all keys hash to the same slot — an adversarial scenario, not typical usage.
+
+## When Not to Use a Dict
+
+Dicts are not always the right tool:
+
+1. **Ordered data**: If order matters and you need to preserve insertion order, a dict (Python 3.7+) works, but consider whether a list of tuples or a named tuple is clearer
+2. **Immutable keys**: If your keys need to be immutable but aren't hashable, consider `frozenset` or a custom hash function
+3. **Numeric index access**: If keys are sequential integers starting from 0, a list is more efficient and idiomatic
+4. **Multiple values per key**: A dict maps one key to one value — for multi-value mappings, use `defaultdict(list)` or `dict.setdefault`
+
+## Reflection Prompts
+
+- The dict's hash table has worst-case O(n) performance. What are the security implications if an attacker can control the keys in your application? (Hint: "hash flooding" DoS attacks.)
+- If you had to implement a Python dict from scratch using only lists, what data structure would you use? What would the performance trade-offs be?
+
+---
+
+*Layer 3 established: defaultdict, sparse matrices, graph algorithms with sets, views, dict comprehensions, performance characteristics, and when not to use dicts.*

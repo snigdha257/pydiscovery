@@ -1,0 +1,48 @@
+# Layer 1 — scripting-basics
+
+## Concept Framing
+A script is a program written to automate tasks — a sequence of instructions executed by the computer without requiring a developer in the loop. Scripts read input, process it, and produce output. They are the glue that holds a developer's workflow together: automating file management, data processing, system administration, and dozens of daily tasks that would otherwise consume hours.
+
+## Concrete Familiar Analogies
+- **A recipe**: A recipe is a script for cooking — follow the steps in order, and you produce a dish. Scripts work the same way: sequential instructions that transform inputs into outputs.
+- **A Makefile**: It says "if file A is older than file B, run command C". This is automation — scripts that check conditions and act accordingly.
+- **A personal assistant's checklist**: "Check email, flag urgent ones, draft replies, update spreadsheet." A script is a programmatic personal assistant.
+
+## Key Vocabulary
+- **Shebang**: The `#!` line at the top of a script (`#!/usr/bin/env python3`) that tells the OS which interpreter to use.
+- **sys.argv**: A list of command-line arguments passed to the script — `python script.py arg1 arg2` makes `["script.py", "arg1", "arg2"]` available.
+- **sys.exit()**: Exits the program with a given exit code — 0 for success, non-zero for failure.
+- **Script vs program**: A script is typically simpler, shorter, and more task-specific than a general-purpose program.
+- **#!/usr/bin/env trick**: The cross-platform way to find Python in the system PATH, used as the shebang line.
+
+## Engagement Prompt
+Create a script that accepts a name as a command-line argument and prints a greeting. Run it: `python greet.py Alice` — what is `sys.argv` in this case? Now handle the case where no argument is given: check `len(sys.argv)` and print a usage message. What is the convention for a script's exit code when it encounters an error?
+
+## Brief Worked Example
+
+```python
+#!/usr/bin/env python3
+# save as: greet.py
+import sys
+
+def main():
+    if len(sys.argv) < 2:
+        print(f"Usage: {sys.argv[0]} NAME", file=sys.stderr)
+        sys.exit(1)
+    
+    name = sys.argv[1]
+    print(f"Hello, {name}!")
+
+if __name__ == "__main__":
+    main()
+
+# Run: python greet.py Alice
+# Output: Hello, Alice!
+
+# On Unix, make executable:
+# chmod +x greet.py
+# ./greet.py Alice  # Works with shebang
+```
+
+---
+*Layer 1 established: shebang, sys.argv, sys.exit, script structure.*

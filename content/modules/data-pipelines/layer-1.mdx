@@ -1,0 +1,75 @@
+# Layer 1 — data-pipelines
+
+## Concept Framing
+A data pipeline is a sequence of processing stages through which data flows — from source to destination, transformed at each step. Each stage takes input, applies a transformation, and produces output that feeds into the next stage. Pipelines make data processing explicit, testable, and composable — turning ad-hoc scripts into robust, reproducible workflows.
+
+## Concrete Familiar Analogies
+- **An assembly line**: Raw materials enter at one end; each station (stage) transforms them; finished products emerge at the other. Each station does one thing; the chain of stations does everything.
+- **A water treatment plant**: Water enters contaminated and leaves clean, through a series of filtration and chemical treatment stages. Each stage handles one type of contamination.
+- **A recipe with multiple steps**: "Sift dry ingredients, then fold in wet ingredients, then bake." Each step transforms the mixture; the final output is a cake.
+
+## Key Vocabulary
+- **Pipeline stage**: A single processing step — a function that takes input, transforms it, and returns output.
+- **ETL (Extract, Transform, Load)**: The three-phase pattern of data pipelines: read from source (extract), transform (clean, enrich, restructure), write to destination (load).
+- **Streaming vs batch**: Streaming processes data one item at a time as it arrives; batch processes accumulated data in groups.
+- **Generator pipeline**: Using generators to chain stages together — each stage produces items lazily, one at a time, without materialising the full dataset in memory.
+- **Backpressure**: When a downstream stage cannot keep up with upstream production, causing the upstream to slow or wait.
+
+## Engagement Prompt
+Create a simple pipeline using generators:
+
+```python
+def source(): yield from range(1000)
+def filter_even(n): return n % 2 == 0
+def double(n): return n * 2
+pipeline = (double(n) for n in source() if filter_even(n))
+```
+
+What does `next(pipeline)` return? How much memory does this use compared to building the full list? Now consider: what happens if the source is reading from a network stream that closes unexpectedly?
+
+## Brief Worked Example
+
+```python
+# Simple generator-based pipeline
+def read_lines(filename):
+    with open(filename) as f:
+        yield from f
+
+def filter_empty(lines):
+    for line in lines:
+        if line.strip():
+            yield line
+
+def count_words(line):
+    return len(line.split())
+
+def process_file(filename):
+    return sum(
+        count_words(line)
+        for line in filter_empty(read_lines(filename))
+    )
+
+# A more complex ETL pipeline
+def extract(api_endpoint):
+    import requests
+    return requests.get(api_endpoint).json()
+
+def transform(data):
+    return [
+        {"id": item["_id"], "name": item["name"].title()}
+        for item in data if item.get("active", True)
+    ]
+
+def load(data, db_connection):
+    cursor = db_connection.cursor()
+    cursor.executemany(
+        "INSERT OR REPLACE INTO users (id, name) VALUES (?, ?)",
+        [(d["id"], d["name"]) for d in data]
+    )
+
+def run_pipeline(endpoint, conn):
+    load(transform(extract(endpoint)), conn)
+```
+
+---
+*Layer 1 established: generator pipelines, ETL pattern, streaming vs batch, backpressure.*

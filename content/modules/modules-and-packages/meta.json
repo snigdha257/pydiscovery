@@ -1,0 +1,31 @@
+{
+  "moduleId": "modules-and-packages",
+  "tier": 2,
+  "title": "Modules and Packages: The Architecture of Code",
+  "philosophyAnchor": {
+    "thinker": "Rene Descartes",
+    "work": "Discourse on the Method",
+    "year": 1637,
+    "connection": "Descartes advocated decomposing complex problems into the smallest manageable parts — a principle of analytical decomposition. Python's module system embodies this: each file is a self-contained unit of organisation, and packages are nested hierarchies of related units. The import system is the wire that connects these parts into a coherent whole.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [1, 2, 3],
+  "vygotskyZone": { "min": 1, "max": 3 },
+  "prerequisiteModules": ["functions-and-scope"],
+  "estimatedDurationMinutes": {
+    "layer1": 30,
+    "layer2": 45,
+    "layer3": 60
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Modules as Turing machine ' configurations — self-contained computational states that can be composed into larger machines.",
+    "feynman": "Physics modularity: understanding a system by studying its components in isolation, then understanding how the components interact.",
+    "darwin": "Specialisation as modularity — different cells in the same organism doing radically different jobs because they express different genetic modules."
+  },
+  "socraticQuestions": [
+    "What is the difference between 'import module' and 'from module import function' in terms of what names exist in your namespace?",
+    "Why does Python use a filesystem-based package structure, and what does the __init__.py file accomplish?",
+    "How does the difference between absolute and relative imports reflect a broader tension in software design?"
+  ]
+}

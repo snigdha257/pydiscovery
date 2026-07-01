@@ -1,0 +1,115 @@
+# Layer 2 — variables-and-types
+
+## How Variables Actually Work: The Heap and the Name Table
+
+When Python executes `x = 42`, two things happen:
+
+1. An `int` object for `42` is allocated on the **heap** (Python's managed memory for objects)
+2. The name `x` is entered into the **global or local name table** — a dictionary mapping names to object references
+
+When you later read `x`, Python looks up `x` in the name table, retrieves the object reference, and uses the object.
+
+```python
+x = 42      # Name table: {x: ref_to_int_42}
+x = "hi"    # Name table: {x: ref_to_str_hi} — int_42 no longer referenced
+```
+
+The old `int_42` object, now unreferenced, is eligible for **garbage collection** — Python's automatic memory reclaim system.
+
+## Interning and Object Reuse
+
+CPython (the standard interpreter) pre-allocates and reuses certain objects for performance:
+
+```python
+# Small integers: -5 to 256 are always interned
+a = 257
+b = 257
+print(a is b)  # False — 257 is not interned
+
+a = 256
+b = 256
+print(a is b)  # True — 256 is interned
+
+# Short strings may be interned
+a = "hello"
+b = "hello"
+print(a is b)  # Usually True — string interning
+
+# But not for dynamically constructed strings
+a = "hel" + "lo"
+print(a is b)  # Often True, but not guaranteed
+```
+
+This means `is` (identity check) and `==` (equality check) give different results for values outside the interned range:
+
+```python
+x = 1000
+y = 1000
+print(x == y)  # True — equal value
+print(x is y)  # False — different objects (unless interned)
+```
+
+Always use `==` for value comparison. Use `is` only for identity checks against singletons like `None`, `True`, `False`.
+
+## Reference Counting and the Garbage Collector
+
+Every Python object has a **reference count** — the number of references pointing to it. When this reaches zero, the object is immediately deallocated (via `Py_DECREF` in CPython):
+
+```python
+import sys
+
+a = [1, 2, 3]  # refcount = 1
+print(sys.getrefcount(a))  # 2 — one extra from the call itself
+
+b = a          # refcount = 2
+del a          # refcount = 1
+b.append(4)    # still works — b still references the list
+
+del b          # refcount = 0 — object is deallocated immediately
+```
+
+Python also has a **cyclic garbage collector** that periodically finds and collects reference cycles — groups of objects that reference each other but are unreachable from the program:
+
+```python
+# A reference cycle
+a = {}
+b = {}
+a['next'] = b
+b['next'] = a
+del a
+del b
+# Both objects are unreachable but reference each other — GC must collect them
+```
+
+## Duck Typing and Type Flexibility
+
+Python's name binding is **duck typed** — the type constraint is on the object, not the name. A name can refer to any type at any time:
+
+```python
+def process(data):
+    # 'data' could be a list, tuple, set, string, or any iterable
+    # The type is determined by what you pass, not by a declaration
+    return sum(1 for _ in data)
+```
+
+The `type()` of the argument is determined at *call time*, not definition time. This is late binding — the method dispatched depends on the actual type of the argument.
+
+## Shannon's Bit: Why Objects Have Types
+
+Claude Shannon's 1948 paper "A Mathematical Theory of Communication" established that information is measured in bits. Every Python object carries type information as metadata — this is why Python can tell you `type(42) is int` and `type("hi") is str`.
+
+The type metadata allows Python to:
+1. Allocate the correct size for the object on the heap
+2. Determine which operations are valid on the object
+3. Enforce mutability constraints
+
+Types are not annotations you add to names — they are intrinsic properties of the objects names refer to.
+
+## Reflection Prompts
+
+- Why does `sys.getrefcount()` return one more than you expect for a newly created object?
+- If Python removed the cyclic garbage collector and only used reference counting, what would happen to a doubly-linked list after you deleted all external references to it?
+
+---
+
+*Layer 2 established: the mechanism of name binding, heap allocation, interning, reference counting, garbage collection, and duck typing.*

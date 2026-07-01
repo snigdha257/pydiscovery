@@ -1,0 +1,78 @@
+# Layer 2 — error-handling
+
+## How It Actually Works
+Python's exception system is built on a hierarchy rooted at `BaseException`. When an exception is raised, Python searches the call stack for an except handler — first looking in the innermost try block, then progressively outward. If no handler is found, the exception propagates to the top level and the program terminates with a traceback.
+
+The `try/except/else/finally` construct provides structured exception handling: the `else` block runs if no exception was raised (useful for code that should only run on success), and `finally` runs regardless of what happened (for cleanup).
+
+## Code Examples with Output
+
+```python
+# Exception hierarchy
+# BaseException
+#   ├── SystemExit (don't catch this — let it propagate)
+#   ├── KeyboardInterrupt (same)
+#   └── Exception (most exceptions inherit from here)
+#       ├── ValueError, TypeError, KeyError, IndexError
+#       ├── StopIteration, RuntimeError
+#       └── ... (all application-level exceptions)
+
+# Chaining exceptions — implicit and explicit
+try:
+    int("not a number")
+except ValueError as e:
+    raise TypeError("Processing failed") from e  # Explicit chaining
+
+# Custom exceptions
+class ValidationError(Exception):
+    def __init__(self, field, message):
+        self.field = field
+        super().__init__(message)
+
+def validate_age(age):
+    if not isinstance(age, int):
+        raise ValidationError("age", "must be an integer")
+    if not 0 <= age <= 150:
+        raise ValidationError("age", "must be 0-150")
+
+# try/except/else/finally in practice
+import json
+
+def read_config(path):
+    config = {}
+    try:
+        with open(path) as f:
+            config = json.load(f)
+    except FileNotFoundError:
+        print(f"Config file not found at {path}, using defaults")
+    except json.JSONDecodeError as e:
+        print(f"Invalid JSON in config: {e}")
+    else:
+        print(f"Config loaded successfully: {config}")
+    finally:
+        print("Cleanup — always runs")
+    return config
+
+# Suppressing exceptions with contextlib
+from contextlib import suppress
+result = suppress(FileNotFoundError, PermissionError)
+with result:
+    open("nonexistent.txt").read()
+```
+
+## Common Patterns
+- **Catch the most specific exception first**: Catch ValueError before Exception, not after.
+- **Reraise with context**: `raise` without arguments reraises the current exception.
+- **Exception groups (Python 3.11+)**: `except*` for handling multiple exceptions simultaneously.
+
+## Edge Cases
+- **Bare except**: `except:` catches everything, including SystemExit and KeyboardInterrupt — avoid it.
+- **Exception absorption**: Empty except blocks silently swallow errors — always log or re-raise.
+- **finally and return**: If finally has a return statement, it overrides any pending exception.
+
+## Reflection Prompts
+- What is the difference between raising `Exception("message")` and `raise ValueError("message")`?
+- If a finally block contains a return statement, and the try block raised an exception — what happens to the exception?
+- How does Python's exception chaining help with debugging?
+---
+*Layer 2 established: exception hierarchy, chaining, custom exceptions, finally/else/suppress.*

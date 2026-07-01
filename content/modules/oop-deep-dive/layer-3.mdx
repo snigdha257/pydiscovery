@@ -1,0 +1,288 @@
+# Layer 3 — oop-deep-dive
+
+## Philosophical / Historical Connection
+
+Jean Piaget's *The Origins of Intelligence in Children* (1952) described cognitive development as a process of *constructing* increasingly accurate mental models of reality, then revising those models when experience contradicts them. The child doesn't passively receive information; they actively build internal representations and test them against the world. When the model and the world disagree, it's the model that must change.
+
+Python's object model embodies this process at the programming level. Each class is a *mental model* of a concept — an internal representation of what a thing of this kind is and how it behaves. Objects are instances of those models — the actual things in the world. Inheritance hierarchies are frameworks for modelling generalisation and specialisation: the parent class is the general model, the child is a more specific model. When a child's model disagrees with its parent's (violating the Liskov Substitution Principle), the model is broken — it doesn't fit reality the way the parent model does.
+
+## Real-World Applications
+
+Advanced OOP requires understanding Python's object model at a deep level:
+
+```python
+from typing import TypeVar, Generic, Optional, List, TYPE_CHECKING
+from dataclasses import dataclass, field
+import inspect
+
+# Method Resolution Order (MRO) — how Python resolves method calls in multiple inheritance
+class Animal:
+    def speak(self) -> str:
+        return "some sound"
+
+class Mammal(Animal):
+    def warm_blooded(self) -> bool:
+        return True
+
+class Pet(Animal):
+    pass
+
+class Dog(Mammal, Pet):  # MRO: Dog -> Mammal -> Pet -> Animal -> object
+    def speak(self) -> str:
+        return "woof"
+
+# Check MRO programmatically
+print("MRO:", [c.__name__ for c in Dog.__mro__])
+# Dog, Mammal, Pet, Animal, object
+
+# Multiple inheritance with the "diamond problem" — Python's solution
+class Base:
+    def greet(self) -> str:
+        return "Hello from Base"
+
+class A(Base):
+    def greet(self) -> str:
+        return "Hello from A"
+
+class B(Base):
+    def greet(self) -> str:
+        return "Hello from B"
+
+class C(A, B):  # C inherits from both A and B, which both inherit from Base
+    def greet(self) -> str:
+        return f"Hello from C (MRO: {[c.__name__ for c in C.__mro__]})"
+
+c = C()
+print(c.greet())
+# Python uses C3 linearization — the MRO respects local priority ordering:
+# C's parents (A, B) come before Base; A before B; and Base last
+
+# Slots — memory optimization for classes with many instances
+@dataclass
+class Point3D:
+    __slots__ = ('x', 'y', 'z')  # Prevents __dict__, saves ~40% memory per instance
+    x: float
+    y: float
+    z: float
+    
+    def __post_init__(self):
+        # Slots prevent adding arbitrary attributes
+        # self.label = "point"  # Would raise AttributeError
+
+# Dynamic attribute access and __getattr__
+class LazyObject:
+    """Object that computes attributes on demand — like a lazy property."""
+    
+    def __init__(self, factory: dict):
+        self._factory = factory
+        self._cache: dict = {}
+    
+    def __getattr__(self, name: str):
+        if name.startswith('_'):
+            raise AttributeError(f"'{type(self).__name__}' object has no attribute '{name}'")
+        if name not in self._cache:
+            if name in self._factory:
+                self._cache[name] = self._factory[name]
+            else:
+                raise AttributeError(f"No attribute '{name}'")
+        return self._cache[name]
+
+# Metaclasses — classes whose instances are classes
+class Registered(type):
+    """Metaclass that auto-registers classes in a registry."""
+    _registry: dict = {}
+    
+    def __new__(mcs, name, bases, namespace):
+        cls = super().__new__(mcs, name, bases, namespace)
+        Registered._registry[name] = cls
+        return cls
+
+class MyClass(metaclass=Registered):
+    pass
+
+class AnotherClass(metaclass=Registered):
+    pass
+
+print(f"Registered classes: {list(Registered._registry.keys())}")
+
+# Abstract Base Classes — formalizing interface contracts
+from abc import ABC, abstractmethod
+
+class StorageBackend(ABC):
+    """Abstract interface for storage backends."""
+    
+    @abstractmethod
+    def read(self, key: str) -> bytes: ...
+    
+    @abstractmethod
+    def write(self, key: str, data: bytes) -> None: ...
+    
+    def exists(self, key: str) -> bool:
+        """Default implementation — subclasses can override."""
+        try:
+            self.read(key)
+            return True
+        except KeyError:
+            return False
+
+class InMemoryStorage(StorageBackend):
+    """In-memory storage implementation."""
+    
+    def __init__(self):
+        self._data: dict = {}
+    
+    def read(self, key: str) -> bytes:
+        if key not in self._data:
+            raise KeyError(key)
+        return self._data[key]
+    
+    def write(self, key: str, data: bytes) -> None:
+        self._data[key] = data
+
+# Protocol classes — structural typing for duck typing
+from typing import Protocol, runtime_checkable
+
+@runtime_checkable
+class Drawable(Protocol):
+    """Protocol for anything that can be drawn — structural typing."""
+    def draw(self) -> None: ...
+
+@runtime_checkable  
+class Transformable(Protocol):
+    """Protocol for anything that can be transformed."""
+    def translate(self, dx: float, dy: float) -> None: ...
+
+class Circle:
+    def __init__(self, x: float, y: float, radius: float):
+        self.x, self.y, self.radius = x, y, radius
+    
+    def draw(self) -> None:
+        print(f"Drawing circle at ({self.x}, {self.y}) radius {self.radius}")
+    
+    def translate(self, dx: float, dy: float) -> None:
+        self.x += dx
+        self.y += dy
+
+c = Circle(0, 0, 1)
+print(isinstance(c, Drawable))        # True
+print(isinstance(c, Transformable))   # True
+```
+
+The MRO (Method Resolution Order) is Python's solution to the diamond problem in multiple inheritance. C3 linearization ensures a consistent, predictable order in which base classes are searched for methods. You can always inspect it with `ClassName.__mro__` — this is your map of the inheritance hierarchy.
+
+## Why It Matters
+
+Piaget's insight — that intelligence is model construction and revision — applies directly to software design. Every class you write is a model of some concept in your domain. When the model doesn't fit reality (when the class can't represent what you actually need), you must revise it — either by changing the class, by subclassing and overriding, or by composing with other classes.
+
+The Liskov Substitution Principle is Piaget's revision process made explicit: a subclass should be usable wherever its parent is usable. If it isn't, the subclass's model doesn't fit the parent's model — the inheritance relationship is wrong. The child is not a special case of the parent; it's a different concept that happens to share some behaviour.
+
+## Advanced Patterns
+
+```python
+from typing import Generic, TypeVar, Callable
+from dataclasses import dataclass, field
+
+T = TypeVar('T')
+
+# Composition over inheritance — preferring "has-a" over "is-a"
+class Engine:
+    def start(self) -> None: print("Engine starting")
+
+class Wheels:
+    def rotate(self) -> None: print("Wheels rotating")
+
+class Car:
+    """Car HAS an engine and HAS wheels — composition."""
+    def __init__(self):
+        self.engine = Engine()
+        self.wheels = Wheels()
+    
+    def drive(self):
+        self.engine.start()
+        self.wheels.rotate()
+        print("Car driving")
+
+# Mixins — adding behaviour through multiple inheritance without "is-a"
+class Loggable:
+    """Mixin that adds logging to any class."""
+    def log(self, message: str):
+        print(f"[{type(self).__name__}] {message}")
+
+class Serializable:
+    """Mixin that adds JSON serialization."""
+    def to_dict(self):
+        result = {}
+        for k, v in self.__dict__.items():
+            if not k.startswith('_'):
+                result[k] = v
+        return result
+
+class DataRecord(Loggable, Serializable):
+    def __init__(self, name: str, value: int):
+        self.name = name
+        self.value = value
+
+record = DataRecord("test", 42)
+record.log("Created record")  # From Loggable
+print(record.to_dict())       # From Serializable
+
+# State pattern — objects that change behaviour by changing internal state
+class State(ABC):
+    @abstractmethod
+    def handle(self, context: 'StateMachine') -> None: ...
+
+class StateMachine:
+    def __init__(self):
+        self._state: State = OffState()
+    
+    def set_state(self, state: State):
+        self._state = state
+    
+    def press(self):
+        self._state.handle(self)
+
+class OffState(State):
+    def handle(self, context: StateMachine):
+        print("Switching ON")
+        context.set_state(OnState())
+
+class OnState(State):
+    def handle(self, context: StateMachine):
+        print("Switching OFF")
+        context.set_state(OffState())
+
+# Descriptor protocol — attribute access as computation
+class ReplicatedField:
+    """A field that exists in multiple backing stores (e.g., for caching)."""
+    
+    def __init__(self, name: str, backend_a: dict, backend_b: dict):
+        self.name = name
+        self.backend_a = backend_a
+        self.backend_b = backend_b
+    
+    def __get__(self, obj, objtype=None):
+        if obj is None:
+            return self
+        # Try primary, fall back to replica
+        if self.name in obj.__dict__:
+            return obj.__dict__[self.name]
+        if self.name in self.backend_a:
+            return self.backend_a[self.name]
+        raise AttributeError(self.name)
+    
+    def __set__(self, obj, value):
+        obj.__dict__[self.name] = value  # Write to instance
+        self.backend_a[self.name] = value  # Write to backend A
+        self.backend_b[self.name] = value  # Write to replica B
+```
+
+The state pattern shows composition over inheritance at its finest: instead of creating subclasses `OffStateMachine`, `OnStateMachine`, etc., you have a single `StateMachine` class whose *behaviour* changes based on its internal `state` object. The state objects are composed into the machine, not inherited.
+
+## Reflection Prompts
+
+- Piaget described cognitive development as model revision. What does it mean for a class to "revise" its model? When you refactor a class, are you changing the model or just the implementation?
+- The Liskov Substitution Principle says a subclass must be substitutable for its parent. What are the practical consequences of violating this principle? What does it tell us about the relationship between inheritance and polymorphism?
+- Composition is often preferred over inheritance in modern software design. But inheritance captures "is-a" and composition captures "has-a" — what about relationships that are neither pure "is-a" nor "has-a"? How do you model those?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

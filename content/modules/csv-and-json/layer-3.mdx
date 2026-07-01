@@ -1,0 +1,212 @@
+# Layer 3 — csv-and-json
+
+## Philosophical / Historical Connection
+
+In 1948, Shannon opened his theory with a brutal simplification: *ignore meaning*. The semantic content of a message — what it *means* to the sender or receiver — is irrelevant to the problem of *transmitting* it. What matters is the *probability* of each symbol, the *redundancy* in the structure, and the *capacity* of the channel. This was a scandalous move: communication engineers had always cared about meaning. Shannon told them not to.
+
+CSV and JSON are the two dominant text formats for structured data interchange, and each embodies a different answer to Shannon's challenge. CSV imposes minimal structure — rows and columns, no nesting, no types — keeping the format so simple that Shannon's channel capacity is maximised but semantic richness is sacrificed. JSON adds structure (nesting, arrays) at the cost of some redundancy. Both formats are attempts to encode meaning in a form that can be transmitted reliably across a channel whose only commitment is syntactic.
+
+## Real-World Applications
+
+Real-world data interchange rarely involves a single format. Systems often translate between formats, validate data during translation, and handle the edge cases where formats fail to represent the full richness of the data:
+
+```python
+import csv
+import json
+from typing import Iterator, Any
+from dataclasses import dataclass, asdict
+from decimal import Decimal
+from datetime import datetime
+from io import StringIO
+
+@dataclass
+class Transaction:
+    id: int
+    amount: Decimal
+    currency: str
+    timestamp: datetime
+    tags: list[str]
+    metadata: dict[str, Any]
+
+    def to_csv_row(self) -> dict:
+        return {
+            "id": self.id,
+            "amount": str(self.amount),
+            "currency": self.currency,
+            "timestamp": self.timestamp.isoformat(),
+            "tags": "|".join(self.tags),
+            "metadata_keys": ",".join(self.metadata.keys()),
+        }
+    
+    @classmethod
+    def from_csv_row(cls, row: dict) -> "Transaction":
+        return cls(
+            id=int(row["id"]),
+            amount=Decimal(row["amount"]),
+            currency=row["currency"],
+            timestamp=datetime.fromisoformat(row["timestamp"]),
+            tags=row["tags"].split("|") if row["tags"] else [],
+            metadata={},  # Metadata keys only; values lost in CSV round-trip
+        )
+
+class JSONToCSVConverter:
+    """Converts JSON API responses to CSV for analysis, with schema evolution handling."""
+    
+    def __init__(self):
+        self.seen_keys: set[str] = set()
+        self.missing_keys: dict[str, int] = {}  # key -> count of rows missing it
+    
+    def flatten(self, obj: Any, prefix: str = "") -> dict[str, Any]:
+        """Recursively flatten a nested JSON object to a flat dict for CSV."""
+        result = {}
+        
+        if isinstance(obj, dict):
+            for key, value in obj.items():
+                new_key = f"{prefix}{key}" if prefix else key
+                self.seen_keys.add(new_key)
+                result.update(self.flatten(value, f"{new_key}."))
+        elif isinstance(obj, list):
+            # For lists, store as JSON string (can't be directly represented in CSV)
+            result[prefix] = json.dumps(obj)
+        else:
+            result[prefix] = obj
+        
+        return result
+    
+    def convert_file(self, json_path: str, csv_path: str):
+        """Load JSON, flatten to CSV, handling evolving schemas gracefully."""
+        with open(json_path, encoding="utf-8") as f:
+            data = json.load(f)
+        
+        if isinstance(data, dict) and "data" in data:
+            data = data["data"]
+        
+        flattened = [self.flatten(item) for item in data]
+        
+        if not flattened:
+            return
+        
+        # Write CSV with all seen keys, even if earlier rows didn't have them
+        all_keys = sorted(self.seen_keys)
+        with open(csv_path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=all_keys, extrasaction="ignore")
+            writer.writeheader()
+            for row in flattened:
+                # Track missing keys
+                for key in all_keys:
+                    if key not in row:
+                        self.missing_keys[key] = self.missing_keys.get(key, 0) + 1
+                writer.writerow(row)
+        
+        if self.missing_keys:
+            print(f"Warning: {len(self.missing_keys)} keys missing in some rows:")
+            for key, count in self.missing_keys.items():
+                print(f"  {key}: missing in {count} rows")
+
+# Schema evolution: handle new fields gracefully
+RAW_JSON = """
+[
+    {"id": 1, "name": "Alice", "profile": {"age": 30, "city": "NYC"}},
+    {"id": 2, "name": "Bob", "profile": {"city": "LA", " occupation": "Engineer"}},
+    {"id": 3, "name": "Carol", "profile": {"age": 25}}
+]
+"""
+
+data = json.loads(RAW_JSON)
+converter = JSONToCSVConverter()
+rows = [converter.flatten(item) for item in data]
+print("Flattened keys:", converter.seen_keys)
+print("Sample flattened row:", rows[0])
+# Output:
+# Flattened keys: {'id', 'name', 'profile.age', 'profile.city', 'profile. occupation'}
+# Sample flattened row: {'id': 1, 'name': 'Alice', 'profile.age': 30, 'profile.city': 'NYC', 'profile. occupation': None}
+```
+
+The JSON-to-CSV converter illustrates a key Shannon insight: as schemas evolve (new keys appear, old keys disappear), the communication channel must handle *schema heterogeneity* gracefully. A schema-less format like JSON carries no explicit declaration of its own structure — both sender and receiver must agree implicitly on the shape of the data.
+
+## Why It Matters
+
+CSV and JSON are not merely "file formats" — they are *communication protocols* between systems. The choice of format determines what can be expressed, what can be lost in translation, and what assumptions both sides must make about each other. CSV cannot represent nested data; JSON cannot represent binary data efficiently. Neither format has a native concept of types — only strings. These limitations are not bugs; they are the trade-offs that make each format appropriate for its domain.
+
+Understanding these trade-offs deeply is essential for anyone building data pipelines, APIs, or integration layers. The moment you choose a format, you are making commitments about what your data will look like, what receivers can depend on, and what will break when the schema changes.
+
+## Advanced Patterns
+
+```python
+import csv
+import json
+from typing import TextIO
+from dataclasses import dataclass, field
+from enum import Enum
+
+class DataFormat(Enum):
+    CSV = "csv"
+    JSON = "json"
+    JSONL = "jsonl"  # Newline-delimited JSON — great for streaming
+
+@dataclass
+class StreamingDataProcessor:
+    """Processes large data files without loading entire file into memory."""
+    
+    def stream_jsonl(self, path: str) -> Iterator[dict]:
+        """Yield one JSON object per line — memory-efficient for large files."""
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if line:
+                    yield json.loads(line)
+    
+    def stream_csv(self, path: str) -> Iterator[dict]:
+        """Yield one dict per row — memory-efficient for large CSV files."""
+        with open(path, newline="", encoding="utf-8") as f:
+            # Use chunking for very large files
+            reader = csv.DictReader(f)
+            for row in reader:
+                yield row
+    
+    def csv_to_jsonl(self, csv_path: str, jsonl_path: str):
+        """Convert CSV to JSONL streaming — handles arbitrarily large files."""
+        with open(jsonl_path, "w", encoding="utf-8") as out:
+            for row in self.stream_csv(csv_path):
+                out.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+# Validation layer: ensure data matches expected schema before processing
+from pydantic import BaseModel, ValidationError, conlist
+
+class TransactionSchema(BaseModel):
+    id: int
+    amount: float
+    currency: str
+    tags: list[str] = []
+
+def validate_transactions(jsonl_path: str) -> list[dict]:
+    """Validate each JSONL record against a schema, collect all errors."""
+    errors = []
+    valid = []
+    
+    processor = StreamingDataProcessor()
+    for i, record in enumerate(processor.stream_jsonl(jsonl_path)):
+        try:
+            validated = TransactionSchema.model_validate(record)
+            valid.append(validated.model_dump())
+        except ValidationError as e:
+            errors.append({"line": i + 1, "errors": e.errors()})
+    
+    if errors:
+        print(f"Validation errors in {len(errors)} records:")
+        for err in errors[:5]:  # Show first 5
+            print(f"  Line {err['line']}: {err['errors']}")
+    
+    return valid
+```
+
+The streaming approach is not a performance optimisation — it is a *correctness* requirement for files that exceed available memory. JSONL (newline-delimited JSON) is particularly elegant: each line is an independent, valid JSON object, so you can process one line at a time without parsing the entire file. This is the same principle that makes the web work: HTTP chunked transfer encoding, S3 multipart uploads, and git's packfiles all use the same insight — divide a large unit into a stream of smaller, independently processable chunks.
+
+## Reflection Prompts
+
+- Shannon's theory says the meaning of a message is irrelevant to its transmission. But CSV and JSON files carry meaning in their structure — the distinction between a string that looks like a number and an actual number affects downstream processing. When does semantic content "leak back" into syntactic concerns?
+- JSON is described as "schema-less," but every consumer of a JSON file implicitly assumes a schema. What are the dangers of this implicit schema agreement, and how do tools like JSON Schema address them?
+- The CSV-to-JSONL converter loses information (nested structures flattened, types converted to strings). When is this information loss acceptable, and when does it constitute a data integrity failure?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

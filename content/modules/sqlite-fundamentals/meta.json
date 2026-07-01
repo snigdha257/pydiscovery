@@ -1,0 +1,41 @@
+{
+  "moduleId": "sqlite-fundamentals",
+  "tier": 1,
+  "title": "SQLite Fundamentals: Structured Data in a File",
+  "philosophyAnchor": {
+    "thinker": "Ancient Egyptian Admin",
+    "work": "The Rosetta Stone",
+    "year": 196,
+    "connection": "The Rosetta Stone made ancient Egyptian hieroglyphics decipherable by providing the same message in three different scripts — a structured data format for translation. SQLite databases encode structured data (tables, rows, columns) in a single portable file, making them the Rosetta Stone of data interchange: a self-describing, queryable format that translates across applications.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [
+    1,
+    2,
+    3
+  ],
+  "vygotskyZone": {
+    "min": 1,
+    "max": 3
+  },
+  "prerequisiteModules": [
+    "data-structures-lists",
+    "file-io"
+  ],
+  "estimatedDurationMinutes": {
+    "layer1": 35,
+    "layer2": 50,
+    "layer3": 70
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "A database as a structured memory system — the Turing machine extended with persistent, queryable state beyond its immediate tape.",
+    "feynman": "A well-structured lab notebook vs scattered observations — SQLite enforces structured record-keeping.",
+    "darwin": "Fossil records as databases: structured information about extinct organisms, queryable across dimensions (time, species, geography)."
+  },
+  "socraticQuestions": [
+    "What is the essential difference between storing data in a CSV file and storing it in an SQLite database?",
+    "How does the concept of a 'schema' in SQLite parallel the Rosetta Stone's role in making Egyptian text legible?",
+    "Why is SQLite called a 'lite' database — what does it not include that larger databases like PostgreSQL have?"
+  ]
+}

@@ -1,0 +1,135 @@
+# Layer 3 — sqlite-fundamentals
+
+## Philosophical / Historical Connection
+
+The Rosetta Stone (c. 196 BC) made ancient Egyptian hieroglyphics legible by encoding the same text in three distinct scripts: Demotic, Hieroglyphic, and Ancient Greek. The stone did not merely *store* the text — it provided a translation key. A reader who knew Greek could use it to decode the unknown Hieroglyphic script, because the three texts were perfectly aligned: same message, different encoding. The stone is a structured data format for the purpose of *translation across representations*.
+
+SQLite databases are the Rosetta Stone of data interchange. A `.db` file is a self-describing structured format: the schema (column names, types, constraints) is stored *inside* the file, queryable alongside the data itself. This means any program that can read SQLite can not only retrieve values but understand their meaning — just as any scholar who reads Greek can use the Rosetta Stone to understand what the hieroglyphics *mean*. The database is simultaneously the message and the key to the message.
+
+## Real-World Applications
+
+SQLite's portability and zero-configuration design make it the preferred embedded database for desktop applications, mobile apps, browsers, and scientific instruments. Its file-based nature enables new workflows in data collaboration:
+
+```python
+import sqlite3
+import pandas as pd
+from contextlib import contextmanager
+
+@contextmanager
+def open_lab_db(path: str):
+    """Open an SQLite lab notebook: creates schema if absent."""
+    conn = sqlite3.connect(path)
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS experiments (
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL,
+            started_at TEXT DEFAULT (datetime('now')),
+            researcher TEXT NOT NULL
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS measurements (
+            id INTEGER PRIMARY KEY,
+            experiment_id INTEGER REFERENCES experiments(id),
+            parameter TEXT NOT NULL,
+            value REAL NOT NULL,
+            unit TEXT NOT NULL,
+            measured_at TEXT DEFAULT (datetime('now'))
+        )
+    """)
+    yield conn
+    conn.close()
+
+def experiments_summary(conn: sqlite3.Connection) -> pd.DataFrame:
+    """Return a summary table of all experiments with measurement counts."""
+    return pd.read_sql("""
+        SELECT
+            e.id,
+            e.name,
+            e.researcher,
+            e.started_at,
+            COUNT(m.id) AS n_measurements,
+            COALESCE(AVG(m.value), 0) AS mean_value,
+            COALESCE(MIN(m.value), 0) AS min_value,
+            COALESCE(MAX(m.value), 0) AS max_value
+        FROM experiments e
+        LEFT JOIN measurements m ON m.experiment_id = e.id
+        GROUP BY e.id
+        ORDER BY e.started_at DESC
+    """, conn)
+
+# Usage: share the .db file via email or USB drive
+with open_lab_db("lab_notebook.db") as conn:
+    # Insert an experiment
+    conn.execute(
+        "INSERT INTO experiments (name, researcher) VALUES (?, ?)",
+        ["Heavy ion collision trial 7", "Dr. Vasquez"]
+    )
+    exp_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+    # Record measurements
+    measurements = [
+        (exp_id, "ion_energy_MeV", 4500.3, "MeV"),
+        (exp_id, "detector_temp_C", 19.4, "°C"),
+        (exp_id, "beam_current_uA", 2.1, "µA"),
+        (exp_id, "collision_rate_Hz", 1.2e6, "Hz"),
+    ]
+    conn.executemany(
+        "INSERT INTO measurements (experiment_id, parameter, value, unit) VALUES (?, ?, ?, ?)",
+        measurements
+    )
+
+    # Query the summary
+    summary = experiments_summary(conn)
+    print(summary)
+```
+
+## Why It Matters
+
+The Rosetta Stone was revolutionary because it made the *unknown* interpretable through the *known*. SQLite makes structured data interpretable through its self-describing schema. The `PRAGMA table_info(...)` query can retrieve column names and types at runtime — this is the database containing its own documentation, just as the Rosetta Stone contained its own translation key.
+
+This has a profound practical implication: SQLite files are durable across programming languages and decades. Code written in Python in 2026 can open a database created by C code in 2006 without any schema migration. The data and its description travel together — which is exactly what made the Rosetta Stone invaluable to Champollion.
+
+## Advanced Patterns
+
+**SQLite full-text search (FTS5)** for natural language querying:
+
+```python
+conn.execute("CREATE VIRTUAL TABLE IF NOT EXISTS papers USING fts5(title, abstract, content)")
+conn.execute(
+    "INSERT INTO papers (title, abstract, content) VALUES (?, ?, ?)",
+    ["Quantum decoherence", "A study of quantum measurement", "Full paper text here..."]
+)
+results = conn.execute("""
+    SELECT title, abstract, snippet(papers, 2, '<b>', '</b>', '...', 20) AS context
+    FROM papers
+    WHERE papers MATCH 'quantum AND measurement'
+    ORDER BY rank
+""").fetchall()
+```
+
+**Recursive CTEs** for tree-structured data stored as adjacency lists:
+
+```python
+# Filesystem stored as (id, parent_id, name, size)
+conn.execute("""
+    WITH RECURSIVE tree AS (
+        SELECT id, parent_id, name, size, 0 AS depth, name AS path
+        FROM files WHERE parent_id IS NULL
+        UNION ALL
+        SELECT f.id, f.parent_id, f.name, f.size, t.depth + 1, t.path || '/' || f.name
+        FROM files f JOIN tree t ON f.parent_id = t.id
+    )
+    SELECT depth, path, size FROM tree ORDER BY path
+""")
+```
+
+## Reflection Prompts
+
+- The Rosetta Stone worked because three scripts encoded the same meaning in different syntactic forms. SQLite stores both data and schema together — but does this mean the database "knows what it contains"? If the schema is just data, can a buggy schema corrupt meaning?
+- SQLite is "lite" because it omits features of larger databases (stored procedures, fine-grained access control, network access). What does it mean that simplicity — having fewer mechanisms — can make a format more *portable* and *durable*?
+- Leibniz dreamed of a universal characteristica that could represent all knowledge. Is an SQLite schema a partial characteristica — a formal language for expressing structured knowledge about a domain?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

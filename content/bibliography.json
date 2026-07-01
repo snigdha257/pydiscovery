@@ -1,0 +1,184 @@
+[
+  {
+    "id": "ockham-1320",
+    "thinker": "William of Ockham",
+    "work": "Principle of Parsimony (Occam's Razor)",
+    "year": 1320,
+    "summary": "Entities must not be multiplied beyond necessity."
+  },
+  {
+    "id": "gabriel-1989",
+    "thinker": "Richard P. Gabriel",
+    "work": "Worse is Better",
+    "year": 1989,
+    "summary": "Software philosophy emphasizing simplicity and incremental design."
+  },
+  {
+    "id": "frege-1892",
+    "thinker": "Gottlob Frege",
+    "work": "Über Sinn und Bedeutung",
+    "year": 1892,
+    "summary": "Distinction between sense and reference."
+  },
+  {
+    "id": "shannon-1948",
+    "thinker": "Claude E. Shannon",
+    "work": "A Mathematical Theory of Communication",
+    "year": 1948,
+    "summary": "Foundations of information theory."
+  },
+  {
+    "id": "zeno-450bce",
+    "thinker": "Zeno of Elea",
+    "work": "Achilles and the Tortoise",
+    "year": 450,
+    "summary": "Paradox of infinite subdivision and motion."
+  },
+  {
+    "id": "turing-1936",
+    "thinker": "Alan Turing",
+    "work": "On Computable Numbers",
+    "year": 1936,
+    "summary": "Foundation of computable sequences and modern computation."
+  },
+  {
+    "id": "rosetta-196bce",
+    "thinker": "Ancient Egyptian Admin",
+    "work": "The Rosetta Stone",
+    "year": "196 BCE",
+    "summary": "One decree represented across multiple symbolic systems."
+  },
+  {
+    "id": "champollion-1822",
+    "thinker": "Jean-Francois Champollion",
+    "work": "Decipherment of Egyptian Hieroglyphs",
+    "year": 1822,
+    "summary": "Demonstrated correspondence between symbolic systems."
+  },
+  {
+    "id": "aristotle-cat",
+    "thinker": "Aristotle",
+    "work": "Categories",
+    "year": 350,
+    "summary": "Framework for classifying entities and properties."
+  },
+  {
+    "id": "boole-1854",
+    "thinker": "George Boole",
+    "work": "An Investigation of the Laws of Thought",
+    "year": 1854,
+    "summary": "Mathematical treatment of logic."
+  },
+  {
+    "id": "leibniz-17c",
+    "thinker": "Gottfried Wilhelm Leibniz",
+    "work": "Calculus Ratiocinator",
+    "year": 1650,
+    "summary": "Reasoning as symbolic manipulation."
+  },
+  {
+    "id": "wiener-1948",
+    "thinker": "Norbert Wiener",
+    "work": "Cybernetics",
+    "year": 1948,
+    "summary": "Communication and control in systems."
+  },
+  {
+    "id": "church-1936",
+    "thinker": "Alonzo Church",
+    "work": "Lambda Calculus",
+    "year": 1936,
+    "summary": "Formal foundation of functions and computation."
+  },
+  {
+    "id": "descartes-1637",
+    "thinker": "Rene Descartes",
+    "work": "Discourse on the Method",
+    "year": 1637,
+    "summary": "Complex reasoning through decomposition."
+  },
+  {
+    "id": "borges-1941",
+    "thinker": "Jorge Luis Borges",
+    "work": "The Library of Babel",
+    "year": 1941,
+    "summary": "Infinite organisation of symbolic structures."
+  },
+  {
+    "id": "parmenides-500bce",
+    "thinker": "Parmenides",
+    "work": "On Nature",
+    "year": 500,
+    "summary": "The idea of permanence and identity."
+  },
+  {
+    "id": "cantor-1895",
+    "thinker": "Georg Cantor",
+    "work": "Contributions to the Theory of Transfinite Numbers",
+    "year": 1895,
+    "summary": "Foundations of set theory."
+  },
+  {
+    "id": "vygotsky-1978",
+    "thinker": "Lev Vygotsky",
+    "work": "Mind in Society",
+    "year": 1978,
+    "summary": "Zone of proximal development, scaffolding, and social formation of mind."
+  },
+  {
+    "id": "piaget-1952",
+    "thinker": "Jean Piaget",
+    "work": "The Origins of Intelligence in Children",
+    "year": 1952,
+    "summary": "Constructivism, stages of cognitive development, assimilation and accommodation."
+  },
+  {
+    "id": "bruner-1966",
+    "thinker": "Jerome Bruner",
+    "work": "Toward a Theory of Instruction",
+    "year": 1966,
+    "summary": "Scaffolding, spiral curriculum, and instructional scaffolding principles."
+  },
+  {
+    "id": "dewey-1938",
+    "thinker": "John Dewey",
+    "work": "Logic: The Theory of Inquiry",
+    "year": 1938,
+    "summary": "Inquiry-based learning, experiential education, and continuity of learning."
+  },
+  {
+    "id": "papert-1980",
+    "thinker": "Seymour Papert",
+    "work": "Mindstorms",
+    "year": 1980,
+    "summary": "Constructionism, learning by making, and computational thinking."
+  },
+  {
+    "id": "bloom-1956",
+    "thinker": "Benjamin Bloom",
+    "work": "Taxonomy of Educational Objectives",
+    "year": 1956,
+    "summary": "Bloom's taxonomy: knowledge, comprehension, application, analysis, synthesis, evaluation."
+  },
+  {
+    "id": "feynman-1985",
+    "thinker": "Richard Feynman",
+    "work": "Surely You're Joking, Mr. Feynman!",
+    "year": 1985,
+    "summary": "Scientific intuition, deep explanation, and intellectual honesty."
+  },
+  {
+    "id": "curie-1903",
+    "thinker": "Marie Curie",
+    "work": "Research on Radioactive Substances (thesis)",
+    "year": 1903,
+    "summary": "Scientific method applied to discovery; rigorous experimental reasoning."
+  },
+  {
+    "id": "lovelace-1843",
+    "thinker": "Ada Lovelace",
+    "work": "Notes on the Analytical Engine",
+    "year": 1843,
+    "summary": "The first algorithm, computational thinking, and the poetry of mathematics."
+  }
+]

@@ -1,0 +1,215 @@
+name: CI
+
+# ── Trigger on every PR (and all branch pushes for test feedback) ──────────────
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  NODE_VERSION: "22"
+  # Prevent Electron from downloading binaries during client npm install
+  ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+
+# ── Shared job definitions ─────────────────────────────────────────────────────
+jobs:
+
+  # ════════════════════════════════════════════════════════════════════════════
+  # job: lint-and-test-server
+  #       Installs deps → lints → runs unit tests (server/)
+  # ════════════════════════════════════════════════════════════════════════════
+  lint-and-test-server:
+    name: server / lint + test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+
+    services:
+      # MongoDB 7 container for server tests
+      mongo:
+        image: mongo:7
+        ports:
+          - "27017:27017"
+        options: >-
+          --health-cmd "mongosh --eval 'db.adminCommand(\"ping\")'"
+          --health-interval 10s
+          --health-timeout  5s
+          --health-retries  5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Compile shared/ TypeScript
+        run: cd ../shared && npx tsc
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Validate content (schema + DAG + bibliography)
+        run: npm run validate:content
+
+      - name: Run tests
+        run: npm test
+        env:
+          NODE_ENV: test
+          MONGO_URI: mongodb://localhost:27017/pydiscovery_test
+          JWT_SECRET: test-secret-minimum-32-chars-long-ok
+
+  # ════════════════════════════════════════════════════════════════════════════
+  # job: lint-and-test-client
+  #       Installs deps → lints → runs unit tests (client/)
+  # ════════════════════════════════════════════════════════════════════════════
+  lint-and-test-client:
+    name: client / lint + test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Run tests
+        run: npm test
+
+  # ════════════════════════════════════════════════════════════════════════════
+  # job: build-client
+  #       Compiles the Vite/React app to verify there are no type / build errors.
+  #       Runs on every PR (not just merge) so broken builds don't land in main.
+  # ════════════════════════════════════════════════════════════════════════════
+  build-client:
+    name: client / build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+        env:
+          # Vite embeds this at build time; a placeholder is fine for CI
+          VITE_APP_VERSION: ${{ github.sha }}
+
+  # ════════════════════════════════════════════════════════════════════════════
+  # job: deploy
+  #       Only runs on merge to main.
+  #       • Builds the Docker image and pushes to GHCR
+  #       • Updates the `api` service on Render via their Auto-Deploy webhook
+  #
+  #       To add other targets (Fly.io, Railway, AWS ECS):
+  #         copy the `docker/build-and-push` step and add your deploy action
+  #         in the next `steps:` block.  Each target is independent.
+  # ════════════════════════════════════════════════════════════════════════════
+  deploy:
+    name: deploy to production
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    environment: production
+
+    permissions:
+      id-token: write   # needed for OIDC-based authentication
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # ── Build and push Docker image to GHCR ───────────────────────────────
+      - name: Log in to GH Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata (tags, labels) for Docker
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}/api
+          tags: |
+            type=sha,prefix=,suffix=,format=short
+            type=raw,value=latest,enable=false
+
+      - name: Build and push API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            NODE_ENV=production
+            PORT=5000
+
+      # ── Notify Render of a new deployment ────────────────────────────────
+      #
+      #   1. Create a Render account at render.com
+      #   2. Connect your GitHub repo and create a Web Service
+      #      pointing to the Dockerfile path: `server/Dockerfile`
+      #   3. Copy the Auto-Deploy webhook URL from Render Dashboard →
+      #      Web Service → Settings → Events → "Will trigger a deployment"
+      #   4. Add it as a repository secret: RENDER_DEPLOY_HOOK
+      #
+      #   Each push to main will now trigger a zero-downtime deploy
+      #   on Render automatically.
+      - name: Trigger Render deployment
+        if: vars.RENDER_DEPLOY_HOOK != ''
+        run: |
+          curl -X POST "${{ vars.RENDER_DEPLOY_HOOK }}"
+        continue-on-error: true   # deploy is best-effort on CI failure
+
+      # ── Deploy notification (example: Discord webhook) ───────────────────
+      #
+      #   Add a repository variable DISCORD_WEBHOOK with your
+      #   Discord incoming webhook URL to get notified on deploy.
+      - name: Notify Discord on deploy
+        if: vars.DISCORD_WEBHOOK != ''
+        uses: Ilshidur/action-discord@master
+        env:
+          DISCORD_WEBHOOK: ${{ vars.DISCORD_WEBHOOK }}
+          DISCORD avatar: "https://github.com/${{ github.actor }}.png"
+          DISCORD username: "PyDiscovery CI"
+          DISCORD content: |
+            ✅ Deployed `main` to production.
+            Commit: `${{ github.sha }}`
+            Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        continue-on-error: true

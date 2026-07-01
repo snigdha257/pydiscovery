@@ -1,0 +1,76 @@
+# Layer 1 — decorators-advanced
+
+## Concept Framing
+Decorators are functions that modify other functions — they take a function as input and return a modified version. Advanced decorators handle additional concerns: preserving the original function's metadata (name, docstring), accepting arguments, and stacking multiple decorators on a single function. They are meta-patterns — patterns for building patterns.
+
+## Concrete Familiar Analogies
+- **A gift wrapper**: The gift (the original function) remains the same, but the wrapper adds presentation and can add functionality (like a gift box that plays music when opened). The contents are unchanged; the presentation is transformed.
+- **A layer of varnish**: Applied to a painting, it doesn't change the image but adds protection. A decorator can add behaviour to a function without modifying its core logic.
+- **A hotel desk clerk**: Intercepts your request (calls your function), potentially adds services (logs, times, validates), then passes it to the appropriate department (the original function).
+
+## Key Vocabulary
+- **Decorator**: A callable that takes a function and returns a function, typically applied with the `@decorator_name` syntax.
+- **wraps**: `functools.wraps` — a decorator applied to the wrapper function inside a decorator to preserve the original function's metadata.
+- **Stacking decorators**: Applying multiple decorators to one function — they compose from bottom to top.
+- **Decorator factory**: A function that returns a decorator, allowing configuration of the decorator's behaviour.
+- **Args and kwargs**: The convention for accepting arbitrary positional and keyword arguments in wrapper functions.
+
+## Engagement Prompt
+What happens when you apply two decorators to a function? Try:
+
+```python
+@decorator1
+@decorator2
+def f(): pass
+```
+
+What order do they execute in? When f() is called, does decorator1 or decorator2 run first? Now consider: why is `@functools.wraps(func)` inside a decorator important — what breaks if you omit it?
+
+## Brief Worked Example
+
+```python
+import functools
+
+# Basic decorator — logs function calls
+def log_calls(func):
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        print(f"Calling {func.__name__}")
+        result = func(*args, **kwargs)
+        print(f"Finished {func.__name__}")
+        return result
+    return wrapper
+
+@log_calls
+def add(a, b):
+    """Adds two numbers."""
+    return a + b
+
+print(add(3, 4))
+# Output:
+# Calling add
+# Finished add
+# 7
+
+# Decorator with arguments — factory pattern
+def repeat(times):
+    def decorator(func):
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            results = []
+            for _ in range(times):
+                results.append(func(*args, **kwargs))
+            return results
+        return wrapper
+    return decorator
+
+@repeat(times=3)
+def greet(name):
+    return f"Hello, {name}!"
+
+print(greet("Alice"))
+# Output: ['Hello, Alice!', 'Hello, Alice!', 'Hello, Alice!']
+```
+
+---
+*Layer 1 established: decorator pattern, functools.wraps, decorator factories, stacking.*

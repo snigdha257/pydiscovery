@@ -1,0 +1,283 @@
+# Layer 3 — concurrency-preview
+
+## Philosophical / Historical Connection
+
+Leibniz's *Monadology* (1714) introduced the idea that the universe is composed of simple substances called *monads* — independent, non-interacting units of being, each reflecting the entire universe from its own perspective. Leibniz spent decades wrestling with how independent monads could possibly account for coordinated phenomena if they had no genuine causal interaction. His answer was *pre-established harmony*: God had synchronised all monads from the beginning, so their independent operations appeared as coordinated events without any actual communication.
+
+Modern concurrency theory is the engineering solution to the same problem Leibniz struggled with. How do independent execution threads — threads that genuinely do not share a clock or a causal link — coordinate their actions? Unlike Leibniz's metaphysical solution, programming offers concrete mechanisms: shared memory, message passing, locks, and atomic operations. These are the pre-established harmonies of software — the artificial synchronisations that make independent processes appear to interact.
+
+## Real-World Applications
+
+Concurrency in Python involves both true parallelism and cooperative scheduling:
+
+```python
+import asyncio
+import threading
+import multiprocessing
+import time
+from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor, TaskGroup
+from typing import List
+
+# The Global Interpreter Lock (GIL) — Python's pre-established harmony
+"""
+The GIL is a mutex that protects access to Python objects, preventing
+concurrent execution of multiple threads' Python bytecode. This means:
+  - CPU-bound threads cannot run in parallel in CPython
+  - I/O-bound threads can overlap waiting for external events
+  - The GIL is released during I/O operations and C extension calls
+
+This is why multiprocessing and asyncio exist: to provide parallelism
+that the GIL cannot.
+"""
+
+# I/O-bound concurrency with asyncio — cooperative multitasking
+async def fetch_data(url: str, delay: float) -> dict:
+    """Simulate an async HTTP request with artificial delay."""
+    await asyncio.sleep(delay)  # Simulate network I/O
+    return {"url": url, "delay": delay, "thread": threading.current_thread().name}
+
+async def concurrent_fetches():
+    """Fetch multiple URLs concurrently — the key advantage of async."""
+    async with TaskGroup() as tg:
+        task1 = tg.create_task(fetch_data("https://api.example.com/data", 0.5))
+        task2 = tg.create_task(fetch_data("https://api.example.com/users", 0.3))
+        task3 = tg.create_task(fetch_data("https://api.example.com/settings", 0.7))
+    
+    results = [task1.result(), task2.result(), task3.result()]
+    for r in results:
+        print(f"Got {r['url']} in {r['delay']}s — thread: {r['thread']}")
+    return results
+
+# ThreadPoolExecutor for I/O-bound tasks — threads without GIL conflicts
+def blocking_io_task(task_id: int) -> dict:
+    """A blocking I/O task — the GIL is released during the sleep."""
+    time.sleep(0.1)  # Simulates network/disk I/O
+    return {"task_id": task_id, "thread": threading.current_thread().name}
+
+def thread_pool_demo():
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        futures = [executor.submit(blocking_io_task, i) for i in range(8)]
+        results = [f.result() for f in futures]
+    
+    print(f"Ran {len(results)} tasks across threads")
+    for r in results:
+        print(f"  Task {r['task_id']}: {r['thread']}")
+
+# ProcessPoolExecutor for CPU-bound tasks — bypassing the GIL entirely
+def cpu_intensive_task(n: int) -> int:
+    """CPU-bound computation — benefits from multiple processes."""
+    return sum(i * i for i in range(n))
+
+def process_pool_demo():
+    with ProcessPoolExecutor(max_workers=4) as executor:
+        results = list(executor.map(cpu_intensive_task, [100_000] * 8))
+    print(f"CPU results: {results}")
+
+# Race conditions — when concurrency breaks things
+class Counter:
+    """A shared counter vulnerable to race conditions."""
+    def __init__(self):
+        self.value = 0
+        self._lock = threading.Lock()
+    
+    def increment(self):
+        """Not thread-safe without the lock."""
+        current = self.value
+        time.sleep(0.0001)  # Simulate tiny delay that makes race visible
+        self.value = current + 1
+    
+    def increment_safe(self):
+        """Thread-safe with explicit locking."""
+        with self._lock:
+            self.value += 1
+
+def demonstrate_race_condition():
+    counter = Counter()
+    
+    def worker():
+        for _ in range(1000):
+            counter.increment()
+    
+    threads = [threading.Thread(target=worker) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    
+    # Without locks, final value is often far less than 4000
+    print(f"Unsafe counter: {counter.value} (expected: 4000)")
+    
+    counter_safe = Counter()
+    def worker_safe():
+        for _ in range(1000):
+            counter_safe.increment_safe()
+    
+    threads = [threading.Thread(target=worker_safe) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    
+    print(f"Safe counter: {counter_safe.value} (expected: 4000)")
+
+# Producer-consumer pattern with threading Queue
+import queue
+
+def producer(q: queue.Queue, items: int):
+    for i in range(items):
+        q.put(f"item-{i}")
+        time.sleep(0.01)
+    q.put(None)  # Sentinel to signal completion
+
+def consumer(q: queue.Queue, name: str):
+    consumed = 0
+    while True:
+        item = q.get()
+        if item is None:
+            break
+        consumed += 1
+        q.task_done()
+    print(f"{name} consumed {consumed} items")
+
+def producer_consumer_demo():
+    q = queue.Queue()
+    p = threading.Thread(target=producer, args=(q, 20))
+    c1 = threading.Thread(target=consumer, args=(q, "Consumer-1"))
+    c2 = threading.Thread(target=consumer, args=(q, "Consumer-2"))
+    
+    p.start()
+    c1.start()
+    c2.start()
+    
+    p.join()
+    c1.join()
+    c2.join()
+
+# asyncio event loop — understanding what runs concurrently
+async def main():
+    print("Starting concurrent fetches...")
+    start = time.perf_counter()
+    await concurrent_fetches()
+    elapsed = time.perf_counter() - start
+    # Sequential would be 0.5 + 0.3 + 0.7 = 1.5s
+    # Concurrent runs in max(0.5, 0.3, 0.7) = 0.7s
+    print(f"Total time: {elapsed:.2f}s (sequential would be ~1.5s)")
+
+# asyncio.run(main())  # Uncomment to run the async demo
+thread_pool_demo()
+demonstrate_race_condition()
+producer_consumer_demo()
+```
+
+The race condition example demonstrates why concurrency is hard: `increment()` reads `self.value`, computes `current + 1`, and writes the result back — three separate operations. If two threads interleave at the right moment, both read the same value and both write the same incremented value. The GIL does not prevent this because the race window occurs *between* bytecode instructions where the GIL can switch threads.
+
+## Why It Matters
+
+Leibniz's monads cannot interact but must appear to. Python's threads cannot both hold the GIL but must appear to run simultaneously. The GIL is the GIL and the concurrency mechanisms exist precisely because shared-state parallelism is fundamentally hard — harder than it first appears.
+
+The practical lesson is that concurrency is not a performance optimisation to be applied casually. It is a source of subtle, intermittent bugs (race conditions) that may never appear in testing and only manifest in production under load. The key to safe concurrency is *isolation*: share as little state as possible, and when you must share, use explicit synchronisation primitives.
+
+## Advanced Patterns
+
+```python
+import asyncio
+import threading
+from concurrent.futures import ThreadPoolExecutor
+import multiprocessing
+
+# Lock-free data structures — the extreme end of concurrency safety
+"""
+threading.Lock is a blocking primitive: a thread waits until the lock
+is available. Lock-free programming uses atomic operations (like
+atomic compare-and-swap) that either succeed or fail immediately,
+without blocking. Python's multiprocessing module provides Value
+and Array with atomic semantics for shared-memory multiprocessing.
+"""
+
+# multiprocessing — true parallelism via separate processes
+def parallel_map_reduce(items: list, map_fn, reduce_fn, workers: int = 4):
+    """Split work across processes, recombine results."""
+    chunk_size = max(1, len(items) // workers)
+    chunks = [items[i:i+chunk_size] for i in range(0, len(items), chunk_size)]
+    
+    with ProcessPoolExecutor(max_workers=workers) as executor:
+        mapped = executor.map(lambda chunk: [map_fn(x) for x in chunk], chunks)
+        reduced = reduce_fn([item for chunk in mapped for item in chunk])
+    
+    return reduced
+
+# Contextvars — thread-local state for async code
+from contextvars import ContextVar, copy_context
+
+request_id: ContextVar[str] = ContextVar("request_id")
+
+async def process_request(req_id: str, delay: float):
+    token = request_id.set(req_id)
+    await asyncio.sleep(delay)
+    current_id = request_id.get()  # Each async task sees its own value
+    print(f"Request {current_id} completed")
+    request_id.reset(token)
+
+async def context_vars_demo():
+    """Each concurrent request maintains its own context variable value."""
+    await asyncio.gather(
+        process_request("req-1", 0.2),
+        process_request("req-2", 0.1),
+        process_request("req-3", 0.15),
+    )
+
+# Semaphores — limiting concurrency to a maximum
+async def limited_concurrent(max_concurrent: int):
+    semaphore = asyncio.Semaphore(max_concurrent)
+    
+    async def limited_task(task_id: int):
+        async with semaphore:
+            print(f"Task {task_id} started")
+            await asyncio.sleep(0.1)
+            print(f"Task {task_id} finished")
+    
+    await asyncio.gather(*[limited_task(i) for i in range(10)])
+
+# asyncio.gather vs asyncio.create_task — scheduling vs running
+async def task_vs_gather():
+    """gather() runs all tasks; create_task() schedules them for later."""
+    
+    async def slow_task():
+        await asyncio.sleep(0.5)
+        return "done"
+    
+    # These two are equivalent for fire-and-forget:
+    # await asyncio.gather(slow_task(), slow_task())
+    
+    # create_task returns a Task object you can inspect
+    task1 = asyncio.create_task(slow_task())
+    task2 = asyncio.create_task(slow_task())
+    
+    # await both tasks
+    results = await asyncio.gather(task1, task2)
+    print(f"Results: {results}")
+
+# Future objects — representing pending results
+from concurrent.futures import Future
+
+def future_demo():
+    """A Future is a placeholder for a result that isn't ready yet."""
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        future = executor.submit(pow, 2, 10)  # 2^10
+        print(f"Future result: {future.result()}")  # Blocks until ready
+
+asyncio.run(context_vars_demo())
+asyncio.run(limited_concurrent(3))
+future_demo()
+```
+
+The GIL's existence has a profound implication: CPU-bound threads in CPython cannot achieve true parallelism. This is why Python provides `multiprocessing` — separate processes have their own GIL and thus can run truly concurrently. The cost is high: inter-process communication is expensive compared to thread communication, and the programming model is more complex.
+
+## Reflection Prompts
+
+- Leibniz imagined a universe of non-interacting monads coordinated by divine pre-establishment. What are the analogies to Python's concurrency primitives — which are "true" interactions and which are "pre-established harmonies"?
+- The GIL allows I/O-bound threads to interleave but prevents CPU-bound parallelism. This is a pragmatic compromise in CPython's implementation. What would a Python without a GIL look like, and what problems would it solve or create?
+- Race conditions are among the hardest bugs to reproduce because they depend on precise timing that varies between runs. What testing strategies can increase the probability of catching race conditions? What does this tell us about the limits of testing as a verification strategy?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

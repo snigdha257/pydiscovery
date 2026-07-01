@@ -1,0 +1,343 @@
+# Layer 3 — file-io
+
+## Philosophical / Historical Connection
+
+Wiener's *Cybernetics* (1948) defined the field as the study of control and communication in living things and machines. What made the definition revolutionary was its insistence that *feedback* was the central concept: a system without feedback is not truly cybernetic. File I/O is the cybernetic interface between a program and its environment. When a program reads from a file, it receives *feedback* from the external world — information about the state of something beyond its own memory. When it writes, it transmits that information outward, leaving lasting traces in the world that persist long after the program's execution ends.
+
+Wiener understood that communication is not just transmission — it is *interaction*. A program that writes a file and never reads it back has not truly communicated; it has only broadcast. The cybernetic loop is only closed when the written information is read back and used to influence future behaviour.
+
+## Real-World Applications
+
+Sophisticated file I/O is not just about reading and writing — it's about choosing the right buffering, encoding, and access pattern for the task:
+
+```python
+import io
+import os
+import tempfile
+from pathlib import Path
+from dataclasses import dataclass
+from typing import Iterator, Optional
+import mmap
+import csv
+
+@dataclass
+class LogEntry:
+    timestamp: str
+    level: str
+    message: str
+    
+    def to_line(self) -> str:
+        return f"{self.timestamp} | {self.level:8s} | {self.message}"
+    
+    @classmethod
+    def from_line(cls, line: str) -> "LogEntry":
+        # Format: "2024-01-01 12:00:00 | INFO     | Server started"
+        parts = line.strip().split(" | ")
+        return cls(timestamp=parts[0], level=parts[1].strip(), message=parts[2])
+
+class AppendOnlyLog:
+    """
+    An append-only log file — demonstrates buffered appends, 
+    file locking, and safe concurrent writing.
+    """
+    
+    def __init__(self, path: Path, buffer_size: int = 4096):
+        self.path = path
+        self.buffer_size = buffer_size
+        self._buffer: list[str] = []
+        self._file: Optional[io.TextIOWrapper] = None
+    
+    def _ensure_open(self):
+        if self._file is None:
+            # 'a' mode creates file if needed, opens for append
+            self._file = open(self.path, "a", buffering=self.buffer_size, encoding="utf-8")
+    
+    def write(self, entry: LogEntry):
+        self._buffer.append(entry.to_line() + "\n")
+        if len(self._buffer) >= 10:  # Flush every 10 entries
+            self.flush()
+    
+    def flush(self):
+        if self._buffer and self._file:
+            self._file.writelines(self._buffer)
+            self._file.flush()
+            os.fsync(self._file.fileno())  # Ensure written to disk, not just buffer
+            self._buffer.clear()
+    
+    def close(self):
+        self.flush()
+        if self._file:
+            self._file.close()
+            self._file = None
+    
+    def __enter__(self):
+        self._ensure_open()
+        return self
+    
+    def __exit__(self, *args):
+        self.close()
+        return False
+    
+    def __iter__(self) -> Iterator[LogEntry]:
+        """Read the log back, line by line — works on partial files."""
+        with open(self.path, "r", encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    yield LogEntry.from_line(line)
+
+# Memory-mapped file I/O — for large files that need random access
+def process_large_file_mmap(filepath: Path, pattern: bytes) -> list[tuple[int, bytes]]:
+    """
+    Use mmap for efficient random access to large files.
+    Memory-mapping avoids loading the entire file into RAM.
+    """
+    results = []
+    
+    with open(filepath, "rb") as f:
+        # mmap makes the file appear as a bytes-like object
+        with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as mm:
+            pos = 0
+            while True:
+                # find() returns -1 if not found
+                found = mm.find(pattern, pos)
+                if found == -1:
+                    break
+                
+                # Extract the line containing the match
+                line_start = mm.rfind(b'\n', 0, found) + 1
+                line_end = mm.find(b'\n', found)
+                if line_end == -1:
+                    line_end = len(mm)
+                
+                line = mm[line_start:line_end]
+                results.append((found, line))
+                pos = found + 1
+    
+    return results
+
+# Streaming CSV processing — never load full file into memory
+def stream_csv_large(filepath: Path) -> Iterator[dict]:
+    """Memory-efficient CSV reading for arbitrarily large files."""
+    with open(filepath, newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)  # One row at a time, no full load
+        for row in reader:
+            yield row
+
+def process_large_csv(input_path: Path, output_path: Path, transform: callable):
+    """
+    Transform a large CSV without loading it into memory.
+    Demonstrates streaming read and buffered write.
+    """
+    with open(input_path, newline="", encoding="utf-8") as inf:
+        reader = csv.DictReader(inf)
+        fieldnames = reader.fieldnames
+        
+        # Buffer output for efficiency
+        buffer_size = 1000
+        buffer: list[dict] = []
+        
+        with open(output_path, "w", newline="", encoding="utf-8") as outf:
+            writer = csv.DictWriter(outf, fieldnames=fieldnames)
+            writer.writeheader()
+            
+            for row in reader:
+                transformed = transform(row)
+                buffer.append(transformed)
+                
+                if len(buffer) >= buffer_size:
+                    writer.writerows(buffer)
+                    buffer.clear()
+            
+            if buffer:
+                writer.writerows(buffer)
+
+# Binary vs text mode — critical distinction
+def demonstrate_binary_vs_text():
+    """Shows why binary mode matters for non-text files."""
+    import struct
+    
+    # Write binary data (a 32-bit integer)
+    with open("test.bin", "wb") as f:
+        f.write(struct.pack("<I", 0x12345678))  # Little-endian unsigned int
+    
+    # Read as binary - correct
+    with open("test.bin", "rb") as f:
+        data = f.read()
+        print(f"Binary read: {data.hex()}")  # 78563412 (reversed due to endianness)
+        value, = struct.unpack("<I", data)
+        print(f"Unpacked: {value:#x}")  # 0x12345678
+    
+    # Read as text - corrupts data (UTF-8 decoding will likely fail or corrupt)
+    try:
+        with open("test.bin", "r") as f:
+            data = f.read()
+    except UnicodeDecodeError:
+        print("Text mode correctly rejected binary data")
+    
+    os.remove("test.bin")
+
+# Using tempfile for safe temporary files
+def temp_file_pattern():
+    """Safe temporary file usage — auto-cleanup, race-condition free."""
+    import tempfile
+    import shutil
+    
+    # Create a temp directory with our files
+    with tempfile.TemporaryDirectory() as tmpdir:
+        temp_file = Path(tmpdir) / "intermediate.json"
+        
+        # Do work...
+        temp_file.write_text('{"result": 42}')
+        
+        # Read back
+        import json
+        data = json.loads(temp_file.read_text())
+        print(f"Temp file result: {data}")
+    
+    # TemporaryDirectory auto-deletes when the block exits
+```
+
+The `mmap` module deserves special attention: it maps a file directly into the process's virtual address space, allowing random access as if the entire file were in memory, while the OS handles paging only the accessed portions into RAM. For files larger than available memory (common in genomics, logging, and video processing), this is not optional — it is the only viable approach.
+
+## Why It Matters
+
+Wiener's cybernetic insight is that control requires feedback. File I/O provides that feedback: it is the mechanism by which a program extends beyond its own execution state into the persistent world. A program without file I/O is a closed system; a program with file I/O is open, capable of learning from the past and influencing the future.
+
+The practical implications are significant. Buffered I/O is faster than unbuffered but introduces the risk of data loss if the program crashes before the buffer is flushed. Text encoding (UTF-8, ASCII, etc.) determines what bytes are valid. Binary format determines whether the file can be read by other tools. Each choice is a commitment about how the data will persist and be used.
+
+## Advanced Patterns
+
+```python
+from pathlib import Path
+import os
+import tempfile
+import hashlib
+import shutil
+
+class AtomicFileWriter:
+    """
+    Write to a file atomically — write to temp, then rename.
+    The rename is atomic on most filesystems, preventing partial-write corruption.
+    """
+    
+    def __init__(self, target_path: Path):
+        self.target_path = Path(target_path)
+        self._temp_path: Optional[Path] = None
+        self._file = None
+    
+    def __enter__(self) -> "AtomicFileWriter":
+        # Create temp file in same directory (required for atomic rename on same filesystem)
+        fd, self._temp_path = tempfile.mkstemp(
+            dir=self.target_path.parent,
+            prefix=f".{self.target_path.name}.",
+            suffix=".tmp"
+        )
+        # Convert fd to file object with our desired buffering/encoding
+        self._file = os.fdopen(fd, "w", buffering=1, encoding="utf-8")  # Line buffered
+        return self
+    
+    def write(self, content: str):
+        self._file.write(content)
+    
+    def __exit__(self, *args):
+        self._file.close()
+        # Atomic rename — replaces old file with new, or creates new
+        if os.path.exists(self.target_path):
+            # On Windows, can't rename over existing file; need to use replace
+            shutil.move(self._temp_path, self.target_path)
+        else:
+            os.rename(self._temp_path, self.target_path)
+        return False
+
+class FileHasher:
+    """Compute checksums for file integrity verification."""
+    
+    @staticmethod
+    def hash_file(path: Path, algorithm: str = "sha256") -> str:
+        hasher = hashlib.new(algorithm)
+        with open(path, "rb") as f:
+            # Read in chunks for memory efficiency with large files
+            for chunk in iter(lambda: f.read(65536), b""):
+                hasher.update(chunk)
+        return hasher.hexdigest()
+    
+    @staticmethod
+    def verify_integrity(path: Path, expected_hash: str, algorithm: str = "sha256") -> bool:
+        actual = FileHasher.hash_file(path, algorithm)
+        return actual.lower() == expected_hash.lower()
+
+# Watching a file for changes — simplified version without watchdog dependency
+def watch_file(filepath: Path, callback: callable, interval: float = 1.0):
+    """Poll a file for changes, call callback when modified."""
+    import time
+    
+    last_mtime = None
+    last_size = None
+    
+    if filepath.exists():
+        last_mtime = filepath.stat().st_mtime
+        last_size = filepath.stat().st_size
+    
+    while True:
+        time.sleep(interval)
+        if not filepath.exists():
+            continue
+        
+        current_mtime = filepath.stat().st_mtime
+        current_size = filepath.stat().st_size
+        
+        if last_mtime is None or current_mtime != last_mtime or current_size != last_size:
+            last_mtime = current_mtime
+            last_size = current_size
+            callback(filepath)
+
+# Demonstrate atomic write
+def demo_atomic_write():
+    config_path = Path("config.json")
+    
+    # Safe atomic write — even if interrupted, original file not corrupted
+    with AtomicFileWriter(config_path) as af:
+        import json
+        json.dump({"key": "value", "version": 2}, af)
+    
+    print(f"Config written safely to {config_path}")
+    config_path.unlink()
+
+# Path vs open — pathlib as the modern API
+def pathlib_patterns():
+    """Demonstrate pathlib capabilities beyond os.path."""
+    import glob
+    
+    base = Path(".")
+    
+    # Glob patterns
+    all_py = list(base.glob("**/*.py"))  # Recursive
+    config_files = list(base.glob("**/*.toml")) + list(base.glob("**/*.ini"))
+    
+    # Walking directory tree
+    for path in base.glob("src/**/*.py"):
+        print(f"  {path} (relative to base)")
+    
+    # Reading/writing
+    content = Path("README.md").read_text(encoding="utf-8")
+    Path("copy.md").write_text(content, encoding="utf-8")
+    
+    # Path operations
+    p = Path("src/models/user.py")
+    print(f"Parts: {p.parts}")  # ('src', 'models', 'user.py')
+    print(f"Parent: {p.parent}")
+    print(f"Stem: {p.stem}")   # 'user'
+    print(f"Suffix: {p.suffix}")  # '.py'
+    print(f"Name: {p.name}")   # 'user.py'
+```
+
+Atomic file writing — writing to a temp file and then renaming — is one of the most important file I/O patterns. A crash during a normal `open(path, "w")` can leave you with a partially-written file and no clean copy. An atomic write guarantees that either the old file exists intact or the new file exists intact — never a partial state.
+
+## Reflection Prompts
+
+- Wiener distinguished between a system with feedback and a system without. A program that writes a file and never reads it back has not closed the cybernetic loop. How does this distinction affect how we should think about logging, caching, and checkpointing?
+- Buffering improves performance but risks data loss on crash. The question is: what is the acceptable risk? How do you decide the right buffer size for a given application?
+- Memory-mapped files blur the line between "file" and "memory." The OS handles paging transparently. What are the advantages and dangers of this blurring? When does mmap use more resources than a streaming approach?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

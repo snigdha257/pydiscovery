@@ -1,0 +1,142 @@
+# Layer 3 — generators-and-iterators
+
+## The Theoretical Foundation: Turing Machines Are Iterators
+
+Turing's 1936 paper introduced the concept of a machine that:
+1. Reads symbols from an infinite tape
+2. Has a finite number of internal states
+3. Transitions between states based on the current symbol
+4. Writes symbols back to the tape
+
+Python's generator is the functional equivalent in a high-level language:
+- The generator's local variables are the tape
+- The instruction pointer is the current state
+- Each `yield` is a state transition
+- The generator's code is the state machine
+
+This is why generators can represent infinite sequences: the state machine can run forever, transitioning between states, without ever needing to store the infinite output.
+
+## Coroutines and Async/Await
+
+Python's `async`/`await` syntax is built on generators. An `async def` function is a coroutine — a generator that can receive values via `send()` at `await` points:
+
+```python
+async def fetch(url):
+    response = await http_get(url)  # Suspends here, can receive a value via send()
+    return response
+
+# Under the hood:
+# - async def creates a coroutine object (not a generator)
+# - await calls gen.send(value) internally
+# - The event loop manages which coroutine runs when
+```
+
+Understanding generators makes async Python comprehensible. The `await` keyword is syntactic sugar for `yield from` or `gen.send()`.
+
+## The Iterator Design Pattern
+
+The iterator pattern decouples the algorithm from the data structure:
+
+```python
+# Without iterator: algorithm knows data structure internals
+for i in range(len(tree.nodes)):
+    process(tree.nodes[i])  # Algorithm coupled to list representation
+
+# With iterator: algorithm works on any iterable
+for node in tree:  # __iter__() hides the structure
+    process(node)
+```
+
+Python's `for` loop is polymorphic — it works identically on lists, files, generators, and any object implementing `__iter__()`.
+
+## Custom Iterators vs. Generator Functions
+
+For more control over iteration, implement `__iter__()` and `__next__()` directly:
+
+```python
+class BinaryTree:
+    def __init__(self, value, left=None, right=None):
+        self.value = value
+        self.left = left
+        self.right = right
+
+    def __iter__(self):
+        """In-order traversal as an iterator."""
+        if self.left:
+            yield from self.left  # Delegate to left subtree
+        yield self.value
+        if self.right:
+            yield from self.right  # Delegate to right subtree
+
+# Using yield from to delegate to a sub-iterator
+tree = BinaryTree(1,
+    left=BinaryTree(2, left=BinaryTree(4), right=BinaryTree(5)),
+    right=BinaryTree(3)
+)
+for node in tree:
+    print(node)  # 4, 2, 5, 1, 3 — in-order traversal
+```
+
+`yield from` is the mechanism for **delegating** to a sub-iterator — it connects one generator's loop to another's, allowing the sub-iterator to yield directly to the caller.
+
+## Generators in Data Processing Pipelines
+
+Real-world data processing uses generators for memory efficiency:
+
+```python
+import csv
+
+def process_large_csv(filepath):
+    """Memory-efficient CSV processing — ~constant memory regardless of file size."""
+    with open(filepath, newline='') as f:
+        reader = csv.DictReader(f)
+        for row in reader:  # One row in memory at a time
+            # Transform and yield
+            yield {
+                'date': row['timestamp'][:10],
+                'revenue': float(row['amount']),
+                'category': row['type'],
+            }
+
+def filter_revenue(rows, min_amount):
+    """Filter to rows above minimum."""
+    for row in rows:
+        if row['revenue'] >= min_amount:
+            yield row
+
+def monthly_totals(rows):
+    """Aggregate to monthly totals."""
+    running = {}
+    for row in rows:
+        month = row['date'][:7]
+        running[month] = running.get(month, 0) + row['revenue']
+        yield month, running[month]
+
+# Build and run pipeline — O(1) memory
+pipeline = monthly_totals(filter_revenue(process_large_csv('sales.csv'), 100))
+for month, total in pipeline:
+    print(f"{month}: ${total:,.2f}")
+```
+
+This processes a 10 GB CSV with constant memory, where a naive approach would require 10 GB of RAM.
+
+## When Not to Use Generators
+
+Generators add complexity. Use them when:
+- Processing large or infinite sequences
+- Building processing pipelines
+- Memory is constrained
+
+Don't use them when:
+- You need random access (generators are forward-only)
+- You need to iterate multiple times
+- The sequence is small and finite (a list is simpler)
+
+## Reflection Prompts
+
+- Turing's halting problem states that no general algorithm can determine whether a given program will halt. Generators can run forever. How does this connect to the design of `async` programs in Python? What are the implications for error handling in async code?
+- How would you implement a generator that yields all permutations of a list without storing all permutations in memory? What are the fundamental limits of generator-based vs. list-based approaches?
+
+---
+
+*Layer 3 established: Turing machine theory connection, async/await foundation, iterator design pattern, yield from, data pipeline applications, and limits of generators.*

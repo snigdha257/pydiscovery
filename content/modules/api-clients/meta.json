@@ -1,0 +1,31 @@
+{
+  "moduleId": "api-clients",
+  "tier": 5,
+  "title": "API Clients: Systems that Talk to Systems",
+  "philosophyAnchor": {
+    "thinker": "Claude E. Shannon",
+    "work": "A Mathematical Theory of Communication",
+    "year": 1948,
+    "connection": "Shannon's communication theory was originally about electronic systems sending messages to each other across noisy channels. API clients are the digital incarnation of this: programs that send requests to remote services and receive responses, dealing with encoding, transmission, noise (network errors), and decoding — all the challenges Shannon identified.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [3, 4, 5],
+  "vygotskyZone": { "min": 3, "max": 5 },
+  "prerequisiteModules": ["api-design-principles"],
+  "estimatedDurationMinutes": {
+    "layer1": 35,
+    "layer2": 55,
+    "layer3": 80
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "API clients as protocol handlers — implementations of a communication protocol between two computational agents.",
+    "feynman": "Communication with alien civilizations: the challenge of making requests and understanding responses across a fundamentally unknown interface.",
+    "darwin": "Symbiotic relationships between species as API contracts — both parties evolve compatible interfaces over time."
+  },
+  "socraticQuestions": [
+    "What are the trade-offs between REST and GraphQL API designs from a client perspective?",
+    "How does authentication (API keys, OAuth, JWT) relate to Shannon's concept of sender/receiver identification?",
+    "Why do resilient API clients implement retry logic with exponential backoff, and what mathematical principle underlies this?"
+  ]
+}

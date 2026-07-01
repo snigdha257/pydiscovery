@@ -1,0 +1,353 @@
+# Layer 3 — testing-with-pytest
+
+## Philosophical / Historical Connection
+
+Turing's 1936 paper introduced the concept of a universal machine — one machine that could compute anything, given the right instructions on its tape. The test of a universal machine, Turing argued, was not whether it could compute, but whether it could *correctly* compute: the machine that produced wrong answers faster was not an improvement. pytest is the modern universal testing machine — an engine that runs any test given the right fixtures and assertions, treating test code itself as a form of computation that verifies other computation.
+
+What distinguishes pytest from earlier testing frameworks is its radical minimalism: instead of forcing you to subclass a `TestCase` and use special assertion methods, pytest lets you write plain Python assertions that raise exceptions when they fail. This seemingly small choice carries a deep philosophical message — that tests are not a special category of code requiring special tools, but ordinary Python programs that happen to make claims about other programs.
+
+## Real-World Applications
+
+pytest's power comes from its fixture system, parametrisation, and plugin architecture:
+
+```python
+import pytest
+from pytest import fixture, mark, param
+from dataclasses import dataclass, field
+import subprocess
+import tempfile
+import json
+from pathlib import Path
+from typing import Generator, Callable
+
+# Fixtures — the dependency injection system for tests
+@fixture
+def sample_data() -> dict:
+    """Simple fixture providing test data."""
+    return {"name": "Alice", "age": 30, "email": "alice@example.com"}
+
+def test_user_data(sample_data):
+    """Use fixture by naming it as a function argument."""
+    assert sample_data["name"] == "Alice"
+    assert sample_data["age"] == 30
+
+# Fixture with teardown — for resource cleanup
+@fixture
+def temp_file(tmp_path: Path) -> Generator[Path, None, None]:
+    """Fixture that creates a temp file, yields it, then cleans up."""
+    file = tmp_path / "test.txt"
+    file.write_text("Hello, test!")
+    yield file
+    # Teardown: runs after test completes (even on failure)
+    file.unlink(missing_ok=True)
+
+def test_temp_file_exists(temp_file):
+    assert temp_file.exists()
+    assert temp_file.read_text() == "Hello, test!"
+# After test: temp_file is deleted automatically
+
+# Fixture with dependencies — composing fixtures
+@fixture
+def db_connection():
+    """Database fixture with teardown."""
+    conn = create_test_db_connection()
+    yield conn
+    conn.close()
+
+@fixture
+def sample_user(db_connection):
+    """Fixture that depends on another fixture."""
+    user_id = db_connection.insert("users", {"name": "Bob"})
+    yield {"id": user_id, "name": "Bob"}
+    db_connection.delete("users", user_id)  # Teardown
+
+# Parametrised tests — same test with different inputs
+@mark.parametrize("input_value,expected", [
+    (2, 4),
+    (3, 9),
+    (5, 25),
+    (10, 100),
+])
+def test_square(input_value, expected):
+    assert input_value ** 2 == expected
+
+@mark.parametrize("text,pattern,should_match", [
+    ("hello world", r"hello", True),
+    ("hello world", r"goodbye", False),
+    ("test123", r"\d+", True),
+    ("hello", r"\d+", False),
+])
+def test_regex(text, pattern, should_match):
+    import re
+    match = re.search(pattern, text)
+    if should_match:
+        assert match is not None
+    else:
+        assert match is None
+
+# Markers — categorising and skipping tests
+@pytest.mark.slow
+@pytest.mark.integration
+def test_full_system_integration():
+    """Marked as both slow and integration test."""
+    result = subprocess.run(["python", "run_full_pipeline.py"], capture_output=True)
+    assert result.returncode == 0
+
+@pytest.mark.skip(reason="Feature not yet implemented")
+def test_upcoming_feature():
+    pass
+
+@pytest.mark.xfail(reason="Known issue with this API version")
+def test_known_bug():
+    assert False  # Expected to fail
+
+@pytest.mark.skipif(
+    sys.version_info < (3, 9),
+    reason="Requires Python 3.9+"
+)
+def test_requires_python39():
+    import sys
+    assert sys.version_info >= (3, 9)
+
+# Fixtures with scope — shared across multiple tests
+@fixture(scope="session")
+def api_client():
+    """Session-scoped fixture — created once per test session."""
+    client = APIClient(base_url="https://api.test.com")
+    client.authenticate()
+    yield client
+    client.close()
+
+@fixture(scope="module")
+def db_schema(db_connection):
+    """Module-scoped fixture — created once per test module."""
+    db_connection.execute("CREATE TABLE IF NOT EXISTS users (...)")
+    yield
+    db_connection.execute("DROP TABLE users")
+
+# Fixtures as factories — when you need multiple instances
+@fixture
+def make_user(db_connection):
+    """Factory fixture — returns a callable that creates users."""
+    created_users = []
+    
+    def _create_user(name: str = "Test User", **kwargs):
+        user_id = db_connection.insert("users", {"name": name, **kwargs})
+        user = {"id": user_id, "name": name, **kwargs}
+        created_users.append(user_id)
+        return user
+    
+    yield _create_user
+    
+    # Teardown: clean up all users created by this fixture
+    for user_id in created_users:
+        db_connection.delete("users", user_id)
+
+def test_multiple_users(make_user):
+    alice = make_user("Alice")
+    bob = make_user("Bob")
+    assert alice["id"] != bob["id"]
+
+# Pytest hooks — customising pytest's behaviour
+"""
+def pytest_configure(config):
+    '''Called before test collection.'''
+    config.addinivalue_line("markers", "slow: marks tests as slow")
+
+def pytest_collection_modifyitems(config, items):
+    '''Modify collected items after collection.'''
+    for item in items:
+        if "integration" in item.keywords:
+            item.add_marker(pytest.mark.integration)
+
+def pytest_report_header(config):
+    '''Add custom header to pytest output.'''
+    return ["Custom header: tests running on CI" if is_ci() else "Local run"]
+"""
+
+# Monkeypatching — modifying code for testing
+def test_monkeypatch_example(monkeypatch):
+    """Replace a function's behaviour for testing."""
+    def mock_get_user(user_id: int) -> dict:
+        return {"id": user_id, "name": "Mocked User"}
+    
+    monkeypatch.setattr("mymodule.get_user", mock_get_user)
+    
+    # Now any code calling mymodule.get_user gets the mock
+    result = get_user_by_id(1)  # Uses mocked version
+    assert result["name"] == "Mocked User"
+
+# Testing exceptions with pytest.raises
+def test_raises_value_error():
+    with pytest.raises(ValueError) as exc_info:
+        int("not a number")
+    
+    assert "invalid literal" in str(exc_info.value)
+
+def test_raises_specific_message():
+    with pytest.raises(ValueError, match=r"invalid literal.*'not a number'"):
+        int("not a number")
+
+# Temporary directories — pytest's built-in tmp_path fixture
+def test_write_to_temp(tmp_path):
+    """pytest provides tmp_path automatically — no fixture needed."""
+    data_file = tmp_path / "data.json"
+    data_file.write_text('{"key": "value"}')
+    
+    with open(data_file) as f:
+        loaded = json.load(f)
+    
+    assert loaded["key"] == "value"
+
+# Custom fixtures with autouse — automatic setup
+@fixture(autouse=True)
+def reset_global_state():
+    """Automatically run before and after every test in this module."""
+    # Save current state
+    original_config = global_config.copy()
+    yield
+    # Restore original state
+    global_config.clear()
+    global_config.update(original_config)
+
+# Running tests programmatically
+def run_pytest_tests():
+    """How pytest collects and runs tests programmatically."""
+    exit_code = pytest.main([
+        "tests/",
+        "-v",              # Verbose output
+        "--tb=short",      # Shorter traceback format
+        "-x",              # Stop on first failure
+        "--maxfail=3",     # Stop after 3 failures
+        "-k", "not slow",  # Run only tests not marked 'slow'
+        "--durations=10",  # Show 10 slowest tests
+    ])
+    return exit_code
+```
+
+The fixture scope system is one of pytest's most powerful features. A function-scoped fixture is created fresh for each test; a module-scoped fixture is created once per module and shared across all tests. This matters enormously for expensive setup — a database connection opened once per module instead of once per test is a dramatic performance difference.
+
+## Why It Matters
+
+Turing's universal machine is defined not just by what it can compute but by whether its computation is correct. pytest embodies this: it is a universal testing engine whose value lies not in its own sophistication but in its ability to accurately report whether other programs are correct. The minimalism of pytest's design — plain assertions, no required base class, convention over configuration — is the engineering equivalent of Turing's insight that simplicity in the universal machine is what makes it truly universal.
+
+## Advanced Patterns
+
+```python
+import pytest
+from pytest import fixture, mark
+
+# Plugin: custom marker with reporting
+def pytest_configure(config):
+    config.addinivalue_line("markers", "security: security-related test")
+
+# Hook: add custom test item properties
+def pytest_report_collectionfinish(items):
+    security_count = sum(1 for item in items if "security" in item.keywords)
+    print(f"\nCollected {len(items)} tests ({security_count} marked security)")
+
+# Parametrise with IDs — giving readable names to parametrised cases
+@mark.parametrize("input,expected", [
+    param({"a": 1, "b": 2}, 3, id="a_plus_b"),
+    param({"a": 10, "b": 5}, 15, id="larger_numbers"),
+    param({"a": 0, "b": 0}, 0, id="zeros"),
+])
+def test_add_values(input, expected):
+    result = input["a"] + input["b"]
+    assert result == expected
+
+# Fixtures returning context managers
+@fixture
+def managed_resource():
+    """Fixture that returns a context manager for use with 'with'."""
+    resource = acquire_resource()
+    yield resource
+    resource.release()
+
+# Factory as fixture with cleanup registration
+@fixture
+def temp_files_created():
+    """Track all temp files created so they can be cleaned up."""
+    files_created = []
+    yield files_created
+    for f in files_created:
+        f.unlink(missing_ok=True)
+
+def test_creates_temp_file(temp_files_created, tmp_path):
+    new_file = tmp_path / "dynamic_file.txt"
+    new_file.write_text("data")
+    temp_files_created.append(new_file)  # Will be cleaned up
+
+# Conditional fixture — skip tests if unavailable
+@fixture
+def gpu_context():
+    """Skip tests if no GPU available."""
+    if not gpu_available():
+        pytest.skip("No GPU available")
+    return create_gpu_context()
+
+def test_gpu_operation(gpu_context):
+    result = run_on_gpu(gpu_context)
+    assert result is not None
+
+# Test class patterns — grouping related tests
+class TestMathOperations:
+    """Tests that share a test subject — a Calculator instance."""
+    
+    @fixture(autouse=True)
+    def calc(self):
+        """Create a calculator for every test in this class."""
+        return Calculator()
+    
+    def test_add(self, calc):
+        assert calc.add(2, 3) == 5
+    
+    def test_subtract(self, calc):
+        assert calc.subtract(5, 3) == 2
+    
+    def test_divide_by_zero(self, calc):
+        with pytest.raises(ZeroDivisionError):
+            calc.divide(1, 0)
+
+# Conftest.py — sharing fixtures across multiple test files
+"""
+Place fixtures in conftest.py at the root of your tests/ directory.
+pytest automatically discovers and loads conftest.py, making fixtures
+available to all test files in that directory tree without imports.
+
+conftest.py examples:
+  - Database connection fixture
+  - Test client fixture
+  - Authentication fixture
+  - Log capture fixture
+
+Never import from conftest.py directly — pytest handles it.
+"""
+
+# Coverage plugin — measuring test effectiveness
+"""
+pytest-cov measures which lines of code are executed by tests.
+
+pytest --cov=mypackage --cov-report=html tests/
+
+Key metrics:
+  - Line coverage: what percentage of lines were executed?
+  - Branch coverage: were all branches (if/else) taken?
+  - Missing lines: which lines were never executed?
+
+100% line coverage is achievable but doesn't guarantee correctness —
+it only guarantees that *something* executed each line, not that
+the execution was correct.
+"""
+```
+
+pytest's plugin architecture is one of its greatest strengths. Plugins like `pytest-cov`, `pytest-xdist` (parallel execution), `pytest-mock`, and `pytest-asyncio` extend pytest's capabilities without modifying its core. This is the open-closed principle in action: pytest is open to extension through plugins but closed to modification of its core behaviour.
+
+## Reflection Prompts
+
+- Turing's universal machine could compute anything, but correctness depends on the instructions (program) it runs. How does pytest's approach to test discovery — finding tests by convention rather than configuration — reflect a similar "universal" design philosophy?
+- pytest's philosophy is "plain assertions, no special methods." What are the implications of this simplicity? Does it make tests more Pythonic, or does it sacrifice important capabilities for aesthetic elegance?
+- pytest plugins like `pytest-cov` can measure *what code was run*, but not *whether the results were correct*. What does this tell us about the fundamental limitations of code coverage as a quality metric?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

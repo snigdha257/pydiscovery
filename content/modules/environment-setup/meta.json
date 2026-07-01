@@ -1,0 +1,31 @@
+{
+  "moduleId": "environment-setup",
+  "tier": 0,
+  "title": "Environment Setup: Preparing Your Workshop",
+  "philosophyAnchor": {
+    "thinker": "John Dewey",
+    "work": "Logic: The Theory of Inquiry",
+    "year": 1938,
+    "connection": "Dewey argued that learning is fundamentally about engaged inquiry in a properly prepared environment — the quality of the learning depends on the quality of the tools and context available. Setting up a proper Python development environment is Dewey's principle in practice: the right tools (interpreter, editor, package manager) are prerequisites for serious intellectual work, not mere conveniences.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [0, 1, 2],
+  "vygotskyZone": { "min": 0, "max": 2 },
+  "prerequisiteModules": [],
+  "estimatedDurationMinutes": {
+    "layer1": 30,
+    "layer2": 40,
+    "layer3": 60
+  },
+  "spacedReviewTriggerDays": 7,
+  "themeVariants": {
+    "turing": "The Python interpreter as a universal machine that can simulate any other machine — setting it up correctly is preparing the universal engine.",
+    "feynman": "A physicist's workshop must be calibrated before experiments begin — same with a Python environment before computation.",
+    "darwin": "Environment as ecosystem: the right habitat (virtual environment) allows your project to evolve without competing for resources."
+  },
+  "socraticQuestions": [
+    "What is the difference between a system-wide Python installation and a project-specific virtual environment?",
+    "Why do we use requirements.txt or pyproject.toml instead of installing packages ad-hoc?",
+    "How does the choice of Python version affect the ecosystem of available packages?"
+  ]
+}

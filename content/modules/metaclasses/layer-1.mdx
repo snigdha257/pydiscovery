@@ -1,0 +1,58 @@
+# Layer 1 — metaclasses
+
+## Concept Framing
+A metaclass is the class of a class. Just as a class defines the structure and behaviour of its instances, a metaclass defines the structure and behaviour of classes. When you define a class, Python looks up its metaclass (defaulting to `type`) and calls it to create the class object. This gives you control over class creation itself — the ability to intercept and modify the class-building process.
+
+## Concrete Familiar Analogies
+- **A factory that makes factories**: A normal factory makes products; a metaclass factory makes classes. The metaclass controls how the class is assembled.
+- **A mould for making moulds**: The platonic form of forms — the thing that produces the template for making objects.
+- **A grammar rule that produces grammar rules**: In linguistics, a meta-rule about how to form rules is conceptually at the same level as a metaclass.
+
+## Key Vocabulary
+- **Metaclass**: A class whose instances are classes. Defined by passing a class to `type()` or by subclassing `type`.
+- **__new__**: A special method called before __init__ during object creation; in metaclasses, it controls class creation.
+- **__init__**: Called after the class is created to initialise it; in metaclasses, used to modify the newly created class.
+- **type vs type**: `type(obj)` returns the class of obj; `type("ClassName", (Base,), dict)` creates a new class directly without a class statement.
+- **ORM field registration**: A common use case — automatically collecting field declarations across a class hierarchy.
+
+## Engagement Prompt
+Run: `class Example: pass; print(type(Example))`. What do you get? Now run: `print(type(type(Example)))`. What does this tell you about the type of `type` itself? Create a metaclass: `class MyMeta(type): pass` and use it: `class MyClass(metaclass=MyMeta): pass`. Now `print(type(MyClass))`. What changed?
+
+## Brief Worked Example
+
+```python
+# The default metaclass is `type`
+class RegularClass:
+    x = 1
+
+print(type(RegularClass))  # <class 'type'>
+
+# Defining a custom metaclass
+class AuthorMeta(type):
+    """Metaclass that records which class was created by which author."""
+    _registry = {}
+
+    def __new__(mcs, name, bases, namespace):
+        cls = super().__new__(mcs, name, bases, namespace)
+        cls._author = "Python Learner"
+        AuthorMeta._registry[name] = cls
+        return cls
+
+class Book(metaclass=AuthorMeta):
+    def read(self):
+        return "Reading content..."
+
+b = Book()
+print(b.read())                    # Reading content...
+print(Book._author)                # Python Learner
+print(AuthorMeta._registry.keys()) # dict_keys(['Book'])
+
+# type() as a factory — creating a class without the class keyword
+MyList = type("MyList", (list,), {"author": "me"})
+lst = MyList()
+lst.append(1)
+print(lst.author)  # me
+```
+
+---
+*Layer 1 established: metaclass concept, __new__, type as metaclass, custom metaclasses.*

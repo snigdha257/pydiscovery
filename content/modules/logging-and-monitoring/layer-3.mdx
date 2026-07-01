@@ -1,0 +1,340 @@
+# Layer 3 — logging-and-monitoring
+
+## Philosophical / Historical Connection
+
+Norbert Wiener named "cybernetics" after the Greek *kybernetes* — steersman. The steersman's job is impossible without instruments: without a compass, a sextant, a depth gauge, there is no way to know whether the ship is where it should be. Wiener's great insight was that *all control requires feedback*, and feedback requires instrumentation. A system that cannot measure its own state cannot control it.
+
+Logging and monitoring are the instrumentation of software. They provide the signals by which we know whether the system is healthy, drifting, or failing. Without logs, a program is a black box — you know the input and the output, but not the internal journey. Without monitoring, a production system is a ship without instruments — you don't know you're off course until you've already run aground.
+
+## Real-World Applications
+
+Sophisticated logging goes far beyond `print()` — it is structured, level-controlled, and contextual:
+
+```python
+import logging
+import json
+import time
+from typing import Optional, Any
+from dataclasses import dataclass, field
+from contextlib import contextmanager
+import sys
+
+# Structured logging with context — the foundation of observable systems
+class StructuredLogger:
+    """Logger that adds structured context to every log message."""
+    
+    def __init__(self, name: str):
+        self.logger = logging.getLogger(name)
+        self._context: dict = {}
+        self._handlers_installed = False
+    
+    def _ensure_handlers(self):
+        if self._handlers_installed:
+            return
+        # JSON handler for production
+        json_handler = logging.StreamHandler(sys.stdout)
+        json_handler.setFormatter(logging.Formatter('%(message)s'))
+        json_handler.setLevel(logging.INFO)
+        self.logger.addHandler(json_handler)
+        self.logger.setLevel(logging.DEBUG)
+        self._handlers_installed = True
+    
+    def bind(self, **kwargs) -> "StructuredLogger":
+        """Return a new logger with additional context."""
+        new_logger = StructuredLogger(self.logger.name)
+        new_logger._context = {**self._context, **kwargs}
+        new_logger._handlers_installed = True  # Inherit handlers
+        return new_logger
+    
+    def _format(self, level: str, message: str, **extra) -> str:
+        record = {
+            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "level": level,
+            "message": message,
+            "logger": self.logger.name,
+            **self._context,
+            **extra,
+        }
+        return json.dumps(record)
+    
+    def debug(self, message: str, **kwargs):
+        self._ensure_handlers()
+        self.logger.debug(self._format("DEBUG", message, **kwargs))
+    
+    def info(self, message: str, **kwargs):
+        self._ensure_handlers()
+        self.logger.info(self._format("INFO", message, **kwargs))
+    
+    def warning(self, message: str, **kwargs):
+        self._ensure_handlers()
+        self.logger.warning(self._format("WARNING", message, **kwargs))
+    
+    def error(self, message: str, **kwargs):
+        self._ensure_handlers()
+        self.logger.error(self._format("ERROR", message, **kwargs))
+
+# Usage: contextual logging throughout a request lifecycle
+log = StructuredLogger("app")
+log.info("Application started", version="1.0.0")
+
+# Per-request logger with request ID
+request_log = log.bind(request_id="req_12345", user_id="user_alice")
+request_log.info("Processing request", endpoint="/api/users", method="POST")
+request_log.info("Database query", query="SELECT * FROM users", duration_ms=12)
+request_log.warning("Rate limit approaching", current=90, limit=100)
+
+# Structured performance monitoring
+class PerformanceMonitor:
+    """Monitors operation durations and emits structured metrics."""
+    
+    def __init__(self, logger: StructuredLogger):
+        self.logger = logger
+        self._metrics: dict = {}
+    
+    @contextmanager
+    def measure(self, operation: str, **context):
+        """Context manager that measures and logs operation duration."""
+        start = time.perf_counter()
+        try:
+            yield
+        finally:
+            duration_ms = (time.perf_counter() - start) * 1000
+            self.logger.info(
+                f"Operation completed: {operation}",
+                operation=operation,
+                duration_ms=round(duration_ms, 2),
+                **context
+            )
+            self._metrics[operation] = self._metrics.get(operation, []) + [duration_ms]
+    
+    def report(self):
+        """Generate summary statistics for all measured operations."""
+        if not self._metrics:
+            return
+        lines = ["Performance summary:"]
+        for op, durations in sorted(self._metrics.items()):
+            avg = sum(durations) / len(durations)
+            min_d = min(durations)
+            max_d = max(durations)
+            lines.append(f"  {op}: avg={avg:.1f}ms, min={min_d:.1f}ms, max={max_d:.1f}ms (n={len(durations)})")
+        return "\n".join(lines)
+
+mon = PerformanceMonitor(log)
+
+with mon.measure("user_lookup", user_id="alice"):
+    time.sleep(0.01)
+
+with mon.measure("payment_processing", amount_cents=5000):
+    time.sleep(0.05)
+
+print(mon.report())
+
+# Health check endpoint pattern
+from enum import Enum
+
+class HealthStatus(Enum):
+    HEALTHY = "healthy"
+    DEGRADED = "degraded"
+    UNHEALTHY = "unhealthy"
+
+@dataclass
+class HealthCheck:
+    name: str
+    check_fn: callable
+    critical: bool = True
+
+def run_health_checks(checks: list[HealthCheck]) -> dict:
+    results = []
+    overall_status = HealthStatus.HEALTHY
+    
+    for check in checks:
+        try:
+            start = time.perf_counter()
+            passed = check.check_fn()
+            duration = (time.perf_counter() - start) * 1000
+            results.append({
+                "name": check.name,
+                "status": "pass" if passed else "fail",
+                "duration_ms": round(duration, 1),
+                "critical": check.critical,
+            })
+            if not passed and check.critical:
+                overall_status = HealthStatus.UNHEALTHY
+        except Exception as e:
+            results.append({
+                "name": check.name,
+                "status": "error",
+                "error": str(e),
+                "critical": check.critical,
+            })
+            if check.critical:
+                overall_status = HealthStatus.UNHEALTHY
+    
+    return {
+        "status": overall_status.value,
+        "checks": results,
+        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+
+def check_database() -> bool:
+    # Simulate check
+    import random
+    return random.random() > 0.1  # 90% pass rate
+
+health = run_health_checks([
+    HealthCheck("database", check_database, critical=True),
+    HealthCheck("disk_space", lambda: True, critical=False),
+])
+print(json.dumps(health, indent=2))
+```
+
+Structured JSON logging is not aesthetic preference — it is a *correctness* requirement for production systems. A plain text log line `"User saved"` can be searched by a human but not reliably parsed by a machine. A JSON log `{"message": "User saved", "user_id": "alice", "timestamp": "..."}` can be parsed, queried, aggregated, and alert-triggered by automated systems.
+
+## Why It Matters
+
+Wiener's steersman cannot navigate without instruments. A production system without structured logging and monitoring is equally blind. The question is not whether to instrument, but *what to instrument* and *how*. Too little: you cannot diagnose failures. Too much: the noise drowns the signal. The skill is knowing what signals matter for your specific system.
+
+Monitoring without alerting is just expensive logging. Alerting without runbooks is just noise that trains people to ignore alerts. The cybernetic loop is only closed when measurement → decision → action → measurement produces genuine corrective effect.
+
+## Advanced Patterns
+
+```python
+import logging
+import json
+from typing import Optional, Callable
+from dataclasses import dataclass, field
+from contextlib import contextmanager
+import time
+from enum import Enum
+
+# Log aggregation and analysis — turning logs into actionable intelligence
+class LogAggregator:
+    """Aggregates log entries for analysis — simple version of what Loki/ELK do."""
+    
+    def __init__(self):
+        self.entries: list[dict] = []
+        self._index: dict = {}
+    
+    def add(self, entry: dict):
+        self.entries.append(entry)
+        # Build simple inverted index by level and logger name
+        level = entry.get("level", "UNKNOWN")
+        logger = entry.get("logger", "unknown")
+        self._index.setdefault(level, []).append(len(self.entries) - 1)
+        self._index.setdefault(logger, []).append(len(self.entries) - 1)
+    
+    def query_level(self, level: str) -> list[dict]:
+        indices = self._index.get(level, [])
+        return [self.entries[i] for i in indices]
+    
+    def error_rate(self, window_seconds: float = 60.0) -> float:
+        """Calculate error rate over the last N seconds."""
+        cutoff = time.time() - window_seconds
+        recent = [e for e in self.entries 
+                  if e.get("timestamp_unix", time.time()) > cutoff]
+        if not recent:
+            return 0.0
+        errors = [e for e in recent if e.get("level") == "ERROR"]
+        return len(errors) / len(recent)
+    
+    def top_errors(self, n: int = 10) -> list[tuple[str, int]]:
+        """Find most common error messages."""
+        error_counts: dict = {}
+        for e in self.query_level("ERROR"):
+            msg = e.get("message", "")
+            error_counts[msg] = error_counts.get(msg, 0) + 1
+        return sorted(error_counts.items(), key=lambda x: -x[1])[:n]
+
+# Distributed tracing — the logging equivalent of a call stack across services
+@dataclass
+class Trace:
+    """Distributed trace context — traces a request across multiple services."""
+    trace_id: str
+    span_id: str = ""
+    parent_span_id: Optional[str] = None
+    spans: list = field(default_factory=list)
+    
+    def start_span(self, operation: str) -> "Span":
+        return Span(self, operation)
+    
+    def to_dict(self) -> dict:
+        return {
+            "trace_id": self.trace_id,
+            "spans": [
+                {"name": s.operation, "start": s.start, "duration": s.duration, "span_id": s.span_id}
+                for s in self.spans
+            ]
+        }
+
+@dataclass
+class Span:
+    """A single unit of work within a distributed trace."""
+    trace: Trace
+    operation: str
+    start: float = field(default_factory=time.time)
+    end: Optional[float] = None
+    span_id: str = field(default_factory=lambda: str(time.time_ns()))
+    tags: dict = field(default_factory=dict)
+    
+    def __enter__(self):
+        return self
+    
+    def __exit__(self, *args):
+        self.end = time.perf_counter()
+        self.trace.spans.append(self)
+        return False
+    
+    @property
+    def duration(self) -> float:
+        if self.end is None:
+            return time.time() - self.start
+        return self.end - self.start
+
+# Usage
+trace = Trace(trace_id="abc123")
+with trace.start_span("db_query"):
+    time.sleep(0.01)
+    with trace.start_span("cache_lookup"):
+        time.sleep(0.005)
+    # Simulate DB write
+    time.sleep(0.015)
+
+# Alerting with threshold detection
+class AlertingLogger:
+    """Logger that triggers alerts when error thresholds are exceeded."""
+    
+    def __init__(self, logger: logging.Logger, error_threshold: int = 10, window_seconds: float = 60.0):
+        self.logger = logger
+        self.error_threshold = error_threshold
+        self.window_seconds = window_seconds
+        self.recent_errors: list[float] = []
+    
+    def error(self, message: str, **kwargs):
+        now = time.time()
+        self.recent_errors.append(now)
+        # Prune old errors
+        cutoff = now - self.window_seconds
+        self.recent_errors = [t for t in self.recent_errors if t > cutoff]
+        
+        if len(self.recent_errors) >= self.error_threshold:
+            self.logger.critical(
+                f"ALERT: Error threshold exceeded — {len(self.recent_errors)} errors in {self.window_seconds}s",
+                alert_type="error_threshold_exceeded",
+                error_count=len(self.recent_errors),
+                **kwargs
+            )
+            self.recent_errors = []  # Reset after alerting
+        
+        self.logger.error(message, **kwargs)
+```
+
+Distributed tracing solves the problem of debugging failures that span multiple services: when a request fails, you need to know which service in the chain failed, and why. A trace ID propagated through all services lets you reconstruct the full journey of a request from a single identifier.
+
+## Reflection Prompts
+
+- Wiener argued that control requires feedback. A system that logs everything but never acts on the logs is not cybernetics — it's just recording. What distinguishes *actionable* logging from mere recording?
+- Structured JSON logs enable machine parsing but are harder for humans to read at the command line. How do you design a logging format that serves both purposes? Is there a fundamental trade-off here?
+- Alerting fatigue is a well-known problem: operators start ignoring alerts when too many are false positives. How does Wienerian feedback theory suggest you should design alerting thresholds? What does it mean to "alert on the right signal"?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

@@ -1,0 +1,31 @@
+{
+  "moduleId": "api-design-principles",
+  "tier": 5,
+  "title": "API Design Principles: The Art of the Interface",
+  "philosophyAnchor": {
+    "thinker": "Richard P. Gabriel",
+    "work": "Worse is Better",
+    "year": 1989,
+    "connection": "Gabriel's 'Worse is Better' essay argues that simplicity in design is more important than correctness — that an interface should be simple, small, and consistent, even if its implementation is imperfect. Good API design internalises this lesson: the interface is a contract with users, and its simplicity and predictability matter more than the sophistication of what's under the hood.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [3, 4, 5],
+  "vygotskyZone": { "min": 3, "max": 5 },
+  "prerequisiteModules": ["modules-and-packages", "testing-fundamentals"],
+  "estimatedDurationMinutes": {
+    "layer1": 35,
+    "layer2": 55,
+    "layer3": 80
+  },
+  "spacedReviewTriggerDays": 21,
+  "themeVariants": {
+    "turing": "APIs as the specification of a Turing machine's interface — the tape squares visible to the operator, independent of internal state.",
+    "feynman": "Physical constants as a kind of API — agreed-upon values that let different physicists use each other's experimental results.",
+    "darwin": "Species interfaces — the observable traits by which organisms interact with their environment, evolved for compatibility."
+  },
+  "socraticQuestions": [
+    "What is the difference between a 'wide' and 'deep' API, and what are the trade-offs of each design philosophy?",
+    "How does the principle of least surprise apply to API versioning — when should you break backward compatibility?",
+    "Why might making an API too 'smart' (behavioural inference, magic conversion) be worse than a simpler, more explicit design?"
+  ]
+}

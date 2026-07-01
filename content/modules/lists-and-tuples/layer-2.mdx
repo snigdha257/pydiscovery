@@ -1,0 +1,59 @@
+# Layer 2 — lists-and-tuples
+
+## How It Actually Works
+Lists are dynamic arrays — internally, Python's list type stores pointers to objects in a contiguous block of memory. When a list grows beyond its allocated capacity, Python allocates a new, larger block and copies the pointers over. This amortised O(1) append makes lists efficient for most use cases. Tuples, by contrast, are immutable — their size is fixed at creation time, making them hashable (usable as dict keys and set members) and slightly more memory-efficient.
+
+The critical distinction is mutability: modifying a list in place (append, extend, insert, remove, pop) affects the original object. Tuples cannot be modified — any "modification" creates a new tuple.
+
+## Code Examples with Output
+
+```python
+# List mutation in depth
+numbers = [1, 2, 3]
+numbers.append(4)        # [1, 2, 3, 4] — in-place
+numbers.extend([5, 6])   # [1, 2, 3, 4, 5, 6] — extend with another list
+numbers.insert(0, 0)     # [0, 1, 2, 3, 4, 5, 6] — insert at position
+removed = numbers.pop()  # returns 6, list is now [0, 1, 2, 3, 4, 5]
+
+# Tuple packing and unpacking
+point = (3, 4)  # Packing
+x, y = point   # Unpacking — x=3, y=4
+
+# Named tuples — tuples with field names
+from collections import namedtuple
+Point = namedtuple("Point", ["x", "y"])
+p = Point(3, 4)
+print(p.x, p.y)       # 3 4
+print(p[0], p[1])     # 3 4 — still indexable
+print(isinstance(p, tuple))  # True
+
+# List as a stack
+stack = []
+stack.append("first")
+stack.append("second")
+top = stack.pop()  # "second"
+
+# Slicing creates new lists (doesn't modify)
+a = [1, 2, 3, 4, 5]
+b = a[1:4]   # [2, 3, 4] — new list, independent of a
+a[1:4] = [20, 30]  # Replaces [2, 3, 4] with [20, 30] in-place
+print(a)    # [1, 20, 30, 5]
+```
+
+## Common Patterns
+- **List cloning**: `b = a[:]` or `b = list(a)` — creates a shallow copy.
+- **Mutable default argument trap**: Never use `def f(items=[]):` — the default list is shared across calls.
+- **Tuple for fixed sequences**: Return multiple values as a tuple — `return x, y` returns `(x, y)`.
+- **enumerate for index + value**: `for i, v in enumerate(items):` — preferred over `for i in range(len(items))`.
+
+## Edge Cases
+- **Shallow copy**: `a = [[1,2], [3,4]]; b = a[:]` — modifying `b[0][0] = 99` also changes `a[0][0]`.
+- **Tuple immutability and nested mutability**: `t = ([1], [2])` is valid — the tuple can't be extended, but the inner lists can be mutated.
+- **Hashing**: `hash([1, 2])` raises TypeError — lists are unhashable; `hash((1, 2))` works.
+
+## Reflection Prompts
+- If you slice a list and get a new list, what happens to the objects inside? Are they copied too?
+- What is the difference between `copy.copy()` and `copy.deepcopy()` when applied to a nested list?
+- Why can tuples be used as dictionary keys but lists cannot?
+---
+*Layer 2 established: list internals, tuple immutability, named tuples, copy semantics.*

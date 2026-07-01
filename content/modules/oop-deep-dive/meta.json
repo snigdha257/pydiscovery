@@ -1,0 +1,31 @@
+{
+  "moduleId": "oop-deep-dive",
+  "tier": 5,
+  "title": "OOP Deep Dive: Beyond the Surface of Objects",
+  "philosophyAnchor": {
+    "thinker": "Jean Piaget",
+    "work": "The Origins of Intelligence in Children",
+    "year": 1952,
+    "connection": "Piaget described cognitive development as a process of constructing mental models that increasingly accurately represent the world, then revising those models when experience contradicts them. Object-oriented programming mirrors this: each class is a mental model of a concept, objects are instances of those models, and inheritance hierarchies are frameworks for modelling generalisation and specialisation.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [3, 4, 5],
+  "vygotskyZone": { "min": 3, "max": 5 },
+  "prerequisiteModules": ["oop-introduction"],
+  "estimatedDurationMinutes": {
+    "layer1": 40,
+    "layer2": 60,
+    "layer3": 90
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Objects as encapsulated state machines — internal state plus behaviour, with defined transitions triggered by messages.",
+    "feynman": "The quark model in particle physics: objects with internal structure invisible from outside, known only through their interactions.",
+    "darwin": "Organisms as objects: each cell contains the same genome (class) but differentiates into specialised cell types (instances) based on context."
+  },
+  "socraticQuestions": [
+    "What is the 'Liskov substitution principle' — why must a subclass be substitutable for its parent class?",
+    "How does multiple inheritance create the 'diamond problem', and what resolution strategy does Python's MRO use?",
+    "Why is composition often preferred over inheritance, and what does this say about modelling real-world relationships?"
+  ]
+}

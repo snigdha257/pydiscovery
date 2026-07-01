@@ -1,0 +1,108 @@
+# Layer 3 — data-pipelines
+
+## Philosophical / Historical Connection
+
+Claude Shannon's *A Mathematical Theory of Communication* (1948) presented the now-iconic diagram: **source → transmitter → channel → receiver → destination**. Each stage transforms the message in a specific, defined way, and the channel imposes noise that the receiver must compensate for. The genius of Shannon's model is that it makes the pipeline explicit: communication is not a magical transfer but a sequence of determinate operations, each of which can be analysed, optimised, and reasoned about independently.
+
+Data pipelines are the engineering realisation of Shannon's model in code. Every ETL (Extract-Transform-Load) job, every streaming aggregation, every feature engineering pipeline is a Shannon channel — a structured sequence of transformations through which data flows from sources to destinations, potentially acquiring noise and certainly losing or gaining information at each stage.
+
+## Real-World Applications
+
+A production ML feature pipeline is a layered application of Shannon's model. Raw events from an event bus (the source) pass through multiple transformation stages — filtering, enrichment, windowing, and aggregation — before landing in a feature store (the destination) where a model reads them:
+
+```python
+from typing import Iterator
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+import json
+
+@dataclass
+class RawEvent:
+    user_id: str
+    event_type: str
+    timestamp: datetime
+    payload: dict
+
+@dataclass
+class EnrichedEvent:
+    user_id: str
+    event_type: str
+    timestamp: datetime
+    session_id: str
+    user_tier: str  # enriched from user service
+    recency_score: float  # computed feature
+
+def pipeline(source: Iterator[RawEvent]) -> Iterator[EnrichedEvent]:
+    """Shannon's source → destination channel, implemented."""
+    user_tiers: dict[str, str] = {"premium": "vip", "standard": "standard"}
+    sessions: dict[str, datetime] = {}
+
+    for raw in source:
+        # Filter: drop low-value events
+        if raw.event_type not in {"page_view", "purchase", "signup"}:
+            continue
+
+        # Enrich: add session and user tier
+        session_key = f"{raw.user_id}:{raw.timestamp.date()}"
+        session_start = sessions.get(session_key, raw.timestamp)
+        is_new_session = (raw.timestamp - session_start) > timedelta(minutes=30)
+        session_id = f"{session_key}:{0 if is_new_session else 1}"
+        if is_new_session:
+            sessions[session_key] = raw.timestamp
+
+        # Transform: compute recency score
+        hours_since = (datetime.now() - raw.timestamp).total_seconds() / 3600
+        recency_score = 1.0 / (1.0 + hours_since)
+
+        yield EnrichedEvent(
+            user_id=raw.user_id,
+            event_type=raw.event_type,
+            timestamp=raw.timestamp,
+            session_id=session_id,
+            user_tier=user_tiers.get("standard", "standard"),
+            recency_score=recency_score,
+        )
+```
+
+## Why It Matters
+
+Shannon taught us that every channel has a *capacity* — a maximum rate at which information can pass through it without error. Data pipelines have an analogous property: each stage has a processing rate, and when upstream producers exceed it, the pipeline backs up. This is backpressure, and understanding it is essential for production pipeline design.
+
+More subtly, Shannon showed that noise is not merely a nuisance — it is a fundamental feature of channels that can be characterised and compensated for. In pipelines, "noise" takes the form of missing values, schema drift, duplicate events, and late-arriving data. The sophisticated pipeline engineer does not eliminate noise but instruments it: monitoring data quality metrics at each stage, exactly as Shannon's receiver monitors error rates.
+
+## Advanced Patterns
+
+**Generator-based pipelines** allow processing of data larger than memory. Each stage is a pure transformation function composed with `functools.partial` or a custom `|>` operator:
+
+```python
+from functools import partial
+
+def filter_(pred, iterable):
+    return (x for x in iterable if pred(x))
+
+def enrich(enricher_fn, iterable):
+    return (enricher_fn(x) for x in iterable)
+
+def window(seconds, iterable):
+    buf = []
+    for item in iterable:
+        buf.append(item)
+        cutoff = item.timestamp - timedelta(seconds=seconds)
+        buf = [x for x in buf if x.timestamp >= cutoff]
+        yield buf.copy()
+
+# Compose: source | filter | enrich | window | sink
+data_flow = partial(filter_, lambda e: e.event_type in VALID_TYPES)
+enrich_flow = partial(enrich, enrich_event)
+```
+
+**Checkpointing** adds resilience: writing intermediate state to durable storage so a failed pipeline can resume from the last checkpoint rather than from the beginning. This parallels Shannon's concept of redundant encoding — extra information added to protect against channel errors.
+
+## Reflection Prompts
+
+- Shannon's channel capacity theorem says you cannot push more information through a channel than its capacity allows. What is the "capacity" of your slowest pipeline stage, and how do you know when you are approaching it?
+- In Shannon's model, the message and the channel are separate concerns. In your pipeline, are transformations cleanly separated from data transport, or are they tangled together?
+- Backpressure in pipelines mirrors congestion in networks. When a downstream stage slows down, what should happen to upstream stages — should they pause, drop data, or buffer indefinitely?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

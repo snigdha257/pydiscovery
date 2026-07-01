@@ -1,0 +1,56 @@
+# Layer 1 — oop-deep-dive
+
+## Concept Framing
+Object-Oriented Programming is a paradigm that organises code around data (objects) rather than functions. Objects bundle state (attributes) and behaviour (methods) into a single unit. This module goes beyond the basics to examine inheritance as a modelling tool, the mechanics of method resolution, and the design principles that distinguish good OOP from mere "class worship."
+
+## Concrete Familiar Analogies
+- **An organism's cell**: The cell contains DNA (class definition) and produces proteins (methods), maintaining internal state (cellular environment). Every instance is similar but can develop differently.
+- **A franchise restaurant**: Each location (instance) follows the same playbook (class), but has its own inventory (instance state) and may adapt recipes (override methods).
+- **A language's grammar**: The grammar (base class) defines rules; individual sentences (instances) follow or creatively break those rules while remaining understandable.
+
+## Key Vocabulary
+- **MRO (Method Resolution Order)**: The rule Python uses to determine which method to call when a method name exists in multiple parent classes. In Python 3, this is always a linear, left-to-right depth-first ordering.
+- **Liskov Substitution Principle**: A subclass must be substitutable for its parent class without altering the correctness of the program. If a subclass changes what a method does fundamentally, it violates this principle.
+- **Composition over inheritance**: Preferring to build complex types by combining simpler ones (has-a relationship) rather than extending them (is-a relationship).
+- **Abstract base class (ABC)**: A class that cannot be instantiated directly; it exists only to be subclassed, potentially enforcing interfaces.
+- **Method resolution order**: Python's `C.__mro__` attribute shows the chain of classes searched for an attribute.
+
+## Engagement Prompt
+Define two classes: `Vehicle` with a `move()` method, and `Car(Vehicle)` that overrides `move()` to print "Driving!". Now create `Car()` and call `.move()`. What happens? Now check: `Car.__mro__` — what does this show? If Car didn't override `move()`, what would happen when you called it?
+
+## Brief Worked Example
+
+```python
+class Animal:
+    def speak(self):
+        return "some sound"
+
+class Dog(Animal):
+    def speak(self):
+        return "woof!"
+
+class Cat(Animal):
+    def speak(self):
+        return "meow"
+
+# Polymorphism in action
+def make_them_speak(animals):
+    for animal in animals:
+        print(animal.speak())
+
+make_them_speak([Dog(), Cat(), Animal()])
+# woof!  meow!  some sound
+
+# Composition vs inheritance
+class Engine:
+    def start(self): return "vroom"
+
+class Car:
+    def __init__(self):
+        self.engine = Engine()  # Composition: Car has an Engine
+    def start(self):
+        return self.engine.start()
+```
+
+---
+*Layer 1 established: inheritance, method resolution order, polymorphism, composition.*

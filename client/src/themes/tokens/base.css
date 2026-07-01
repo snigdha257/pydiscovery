@@ -1,0 +1,84 @@
+/* ============================================================
+   PyDiscovery — Base Structural Tokens
+   All spacing, radius, typography, layout, and motion constants.
+   Semantic color/font tokens are declared here as unassigned
+   placeholders; each theme overrides them.
+   ============================================================ */
+
+:root {
+  /* ── Spacing ───────────────────────────────────────────── */
+  --spacing-unit: 8px;
+
+  /* ── Border radius ─────────────────────────────────────── */
+  --border-radius-sm: 4px;
+  --border-radius-md: 8px;
+  --border-radius-lg: 16px;
+
+  /* ── Typography ────────────────────────────────────────── */
+  --font-size-base: 16px;
+  --line-height-prose: 1.7;
+  --line-height-code: 1.5;
+
+  /* ── Layout ────────────────────────────────────────────── */
+  --max-content-width: 780px;
+  --sandbox-min-height: 400px;
+
+  /* ── Motion ────────────────────────────────────────────── */
+  --transition-speed: 200ms;
+  --transition-easing: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ═══════════════════════════════════════════════════════
+     Semantic tokens — declared as unassigned placeholders.
+     Each theme assigns its own values per [data-theme="..."].
+     Components consume only these tokens, never raw values.
+     ═══════════════════════════════════════════════════════ */
+
+  /* Colors */
+  --color-surface: initial;
+  --color-surface-elevated: initial;
+  --color-text-primary: initial;
+  --color-text-secondary: initial;
+  --color-accent: initial;
+  --color-accent-muted: initial;
+  --color-code-bg: initial;
+  --color-success: initial;
+  --color-warning: initial;
+  --color-error: initial;
+
+  /* Fonts */
+  --font-display: initial;
+  --font-body: initial;
+  --font-code: initial;
+}
+
+/* ── Reset / base ────────────────────────────────────────── */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-prose);
+  color: var(--color-text-primary);
+  background-color: var(--color-surface);
+  font-family: var(--font-body);
+  transition:
+    background-color var(--transition-speed) var(--transition-easing),
+    color var(--transition-speed) var(--transition-easing);
+}
+
+code, pre {
+  font-family: var(--font-code);
+  line-height: var(--line-height-code);
+}
+
+/* ── Utility helpers using structural tokens ─────────────── */
+.content-width {
+  max-width: var(--max-content-width);
+  margin-inline: auto;
+}
+
+.sandbox-panel {
+  min-height: var(--sandbox-min-height);
+  border-radius: var(--border-radius-md);
+}

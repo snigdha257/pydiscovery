@@ -1,0 +1,218 @@
+# Layer 3 — lists-and-tuples
+
+## Philosophical / Historical Connection
+
+Ada Lovelace's notes on Babbage's Analytical Engine (1843) contain the first algorithm designed for a machine: a sequence of operations on a *numbered list* of values — the Bernoulli numbers. Lovelace understood something Babbage did not: the machine's power came not from its ability to perform arithmetic, but from its ability to *store and access values by position*. A machine that could address positions in a sequence was a machine capable of general computation.
+
+Python's `list` and `tuple` are the direct digital descendants of Lovelace's numbered positions. A list is a mutable sequence of values accessible by integer index. A tuple is an immutable one. The index is the tape position. The operations on them — indexing, slicing, iteration — are the basic operations of Lovelace's Analytical Engine, 180 years later.
+
+## Real-World Applications
+
+Understanding the distinction between lists and tuples is essential for correct data modelling:
+
+```python
+from typing import Tuple, List, NamedTuple
+from dataclasses import dataclass
+from collections import namedtuple
+import copy
+
+# Named tuple — tuple with named fields — combines immutability with readability
+class Point(NamedTuple):
+    x: float
+    y: float
+
+# Or using the functional API
+Point2D = namedtuple("Point2D", ["x", "y"])
+
+# Protocol: a sequence of (x, y) coordinate pairs
+def bounding_box(points: List[Point2D]) -> Tuple[float, float, float, float]:
+    """Find bounding box of a set of 2D points."""
+    xs = [p.x for p in points]
+    ys = [p.y for p in points]
+    return min(xs), min(ys), max(xs), max(ys)
+
+bbox = bounding_box([Point2D(0, 0), Point2D(10, 5), Point2D(-2, 8)])
+print(f"Bounding box: {bbox}")  # (-2, 0, 10, 8)
+
+# Named tuples are immutable but can have methods
+class RGB(NamedTuple):
+    """Immutable RGB color representation."""
+    r: int
+    g: int
+    b: int
+    
+    def to_hex(self) -> str:
+        return f"#{self.r:02x}{self.g:02x}{self.b:02x}"
+    
+    def to_hsl(self) -> Tuple[float, float, float]:
+        """Convert RGB to HSL — simple approximation."""
+        r, g, b = self.r/255, self.g/255, self.b/255
+        max_c = max(r, g, b)
+        min_c = min(r, g, b)
+        l = (max_c + min_c) / 2
+        if max_c == min_c:
+            h = s = 0
+        else:
+            d = max_c - min_c
+            s = d / (2 - max_c - min_c) if l > 0.5 else d / (max_c + min_c)
+            if max_c == r:
+                h = (g - b) / d + (6 if g < b else 0)
+            elif max_c == g:
+                h = (b - r) / d + 2
+            else:
+                h = (r - g) / d + 4
+            h /= 6
+        return h * 360, s * 100, l * 100
+
+red = RGB(255, 0, 0)
+print(f"Red in hex: {red.to_hex()}")  # #ff0000
+
+# Tuples as fixed-size heterogeneous records — lightweight structs
+def return_multiple_values() -> Tuple[int, str, List[float]]:
+    """Functions naturally return tuples — multiple values packed into one."""
+    count = 42
+    name = "processed"
+    scores = [1.0, 2.5, 3.7]
+    return count, name, scores  # Actually returns (42, "processed", [1.0, 2.5, 3.7])
+
+count, name, scores = return_multiple_values()
+print(f"{name}: {count} items, scores={scores}")
+
+# Extended unpacking — tuple pattern matching
+coordinates = (10, 20, 30, 40, 50)
+first, second, *rest, last = coordinates
+print(f"first={first}, second={second}, rest={rest}, last={last}")
+# first=10, second=20, rest=[30, 40], last=50
+
+# Named tuple vs dataclass vs class — when to use each
+@dataclass(frozen=True)  # Immutable dataclass
+class ImmutableUser:
+    name: str
+    email: str
+
+# Tuples as dictionary keys — lists cannot be keys
+location_dict = {
+    ("New York", "USA"): 8000000,
+    ("London", "UK"): 9000000,
+    ("Tokyo", "Japan"): 14000000,
+}
+
+# Lists as mutable collections
+users = ["Alice", "Bob", "Carol"]
+users.append("Dave")  # Mutates the list
+# Tuple equivalent: creates new tuple
+users_tuple = ("Alice", "Bob", "Carol")  # Cannot append to tuple
+
+# Tuple with one element — requires trailing comma
+single = (42,)  # Not (42) which is just 42 in parentheses
+
+# Deep vs shallow copy of nested list
+original = [[1, 2], [3, 4]]
+shallow = copy.copy(original)    # New outer list, same inner lists
+deep = copy.deepcopy(original)   # Completely new structure
+shallow[0][0] = 999
+print(f"Original after shallow copy modify: {original}")  # [[999, 2], [3, 4]]
+```
+
+Named tuples are the most Pythonic representation of a *record*: a fixed-size, heterogeneous, immutable sequence with named fields. They use memory efficiently, support iteration and indexing, and their named fields make code more readable than positional tuple access.
+
+## Why It Matters
+
+Ada Lovelace's great insight was that the *addressable sequence* was the key abstraction for general-purpose computation. Python's list and tuple embody this: they are ordered, addressable sequences that support all the fundamental operations needed for general computation — indexing, slicing, iteration, concatenation.
+
+The mutable/immutable distinction is not a minor technical detail — it is a fundamental modelling decision. A tuple says "this sequence is fixed; it represents a specific, immutable fact." A list says "this sequence can grow or shrink; it represents a collection in flux." Choosing correctly makes code more readable and prevents a class of subtle bugs where data unexpectedly changes.
+
+## Advanced Patterns
+
+```python
+from typing import Tuple, List, Iterator
+from itertools import chain, islice
+
+# Tuple as a function argument marker — *args
+def sum_all(*args: Tuple[int, ...]) -> int:
+    """*args collects remaining positional arguments into a tuple."""
+    return sum(args)
+
+print(sum_all(1, 2, 3, 4, 5))  # 15
+
+# Tuple unpacking with *_ for rest
+head, *body, tail = [1, 2, 3, 4, 5]
+print(f"head={head}, body={body}, tail={tail}")  # head=1, body=[2, 3, 4], tail=5
+
+# In-place list mutation vs tuple replacement
+def modify_list(lst: List[int]) -> None:
+    """Mutates the caller's list — side effect."""
+    lst.append(99)
+
+def modify_tuple(tup: Tuple[int, ...]) -> Tuple[int, ...]:
+    """Returns new tuple — no side effect, thread-safe."""
+    return tup + (99,)
+
+my_list = [1, 2, 3]
+modify_list(my_list)
+print(f"List after mutation: {my_list}")  # [1, 2, 3, 99]
+
+my_tuple = (1, 2, 3)
+new_tuple = modify_tuple(my_tuple)
+print(f"Original tuple: {my_tuple}")  # (1, 2, 3)
+print(f"New tuple: {new_tuple}")       # (1, 2, 3, 99)
+
+# Rolling window with tuple slicing
+def rolling_pairs(items: list, window: int = 2) -> List[Tuple]:
+    return [tuple(islice(items, i, i + window)) for i in range(len(items) - window + 1)]
+
+numbers = [1, 2, 3, 4, 5]
+pairs = rolling_pairs(numbers, 2)
+print(f"Rolling pairs: {pairs}")  # [(1, 2), (2, 3), (3, 4), (4, 5)]
+
+# List as a stack — O(1) push/pop
+stack = []
+stack.append(1)  # push
+stack.append(2)
+stack.append(3)
+top = stack.pop()  # pop — removes and returns top
+print(f"Popped: {top}, remaining: {stack}")  # Popped: 3, remaining: [1, 2]
+
+# List as a queue — O(1) append, O(n) pop from front
+# For O(1) queue operations, use collections.deque
+from collections import deque
+
+queue = deque()
+queue.append("Alice")
+queue.append("Bob")
+queue.append("Carol")
+first = queue.popleft()
+print(f"First served: {first}, remaining: {list(queue)}")  # First served: Alice
+
+# Comparing list and tuple performance
+import time
+
+def benchmark():
+    n = 10_000_000
+    
+    # List creation
+    t0 = time.perf_counter()
+    lst = [0] * n
+    t1 = time.perf_counter()
+    print(f"List of {n}: {t1-t0:.3f}s")
+    
+    # Tuple creation
+    t0 = time.perf_counter()
+    tup = (0,) * n
+    t1 = time.perf_counter()
+    print(f"Tuple of {n}: {t1-t0:.3f}s")
+    # Tuples are typically faster to create due to immutability guarantees
+
+# benchmark()
+```
+
+The `*args` and `*rest` unpacking patterns use tuple under the hood — when Python collects "remaining positional arguments," it bundles them into a tuple. This is why `*args` is immutable: the caller can't modify what the callee received, which is the right default for function arguments.
+
+## Reflection Prompts
+
+- Ada Lovelace's numbered list was the key abstraction for general computation. Is there anything a list can represent that a tuple cannot, beyond mutability? What does immutability *mean* in terms of what you can express versus what you can compute?
+- Python's `deque` has O(1) push/pop at both ends, while a list only has O(1) append and O(n) pop at the front. When does this difference matter? How does this reflect the trade-off between flexibility and simplicity in data structure design?
+- Tuples can be dictionary keys because they are hashable; lists cannot. What does hashability require, and why is immutability necessary for it? Can two equal tuples have different hashes?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

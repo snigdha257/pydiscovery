@@ -1,0 +1,83 @@
+# Layer 2 — logging-and-monitoring
+
+## How It Actually Works
+Python's logging module has four components: Logger (the API exposed to application code), Handler (sends records to destinations), Filter (decides which records to pass through), and Formatter (converts records to strings). When you call `logger.info()`, the logger checks its level against the record's level, passes through any attached filters, then passes the record to each handler.
+
+The hierarchy of loggers (root logger at top) allows parent loggers to propagate to handlers attached to ancestor loggers. This is why setting `logging.basicConfig()` affects all loggers — it configures the root logger.
+
+## Code Examples with Output
+
+```python
+import logging
+import logging.handlers
+import json
+
+# Structured logging with custom formatter
+class JSONFormatter(logging.Formatter):
+    def format(self, record):
+        return json.dumps({
+            "timestamp": self.formatTime(record),
+            "level": record.levelname,
+            "logger": record.name,
+            "message": record.getMessage(),
+            "module": record.module,
+            "function": record.funcName,
+            "line": record.lineno
+        })
+
+# Handler with JSON formatter
+handler = logging.StreamHandler()
+handler.setFormatter(JSONFormatter())
+logger = logging.getLogger("myapp")
+logger.addHandler(handler)
+logger.setLevel(logging.DEBUG)
+
+# Rotating file handler — automatically rotates logs
+rotating = logging.handlers.RotatingFileHandler(
+    "app.log", maxBytes=10_000_000, backupCount=5  # 10MB files, 5 backups
+)
+logger.addHandler(rotating)
+
+# Timed rotating handler — rotate daily at midnight
+timed = logging.handlers.TimedRotatingFileHandler(
+    "app.log", when="midnight", interval=1, backupCount=30
+)
+
+# Contextvars for request-scoped logging
+import contextvars
+request_id = contextvars.ContextVar("request_id")
+
+class RequestIDFilter(logging.Filter):
+    def filter(self, record):
+        record.request_id = request_id.get("N/A")
+        return True
+
+# Usage in a web request
+async def handle_request(request):
+    rid = request.headers.get("X-Request-ID", "unknown")
+    token = request_id.set(rid)
+    try:
+        logger.info(f"Processing request {rid}")
+        result = await process(request)
+        logger.info(f"Completed request {rid}")
+        return result
+    finally:
+        request_id.reset(token)
+```
+
+## Common Patterns
+- **Multiple handlers**: Console handler at INFO, file handler at DEBUG — see all messages in file, only important ones in console.
+- **Log levels as integers**: DEBUG=10, INFO=20, WARNING=30, ERROR=40, CRITICAL=50 — adjust granularly.
+- **Structured logging**: JSON logs are queryable by log aggregation tools (ELK stack, Datadog, Splunk).
+
+## Edge Cases
+- **Logger hierarchy propagation**: A logger named "myapp.db" propagates to "myapp" — may cause duplicate messages.
+- **BasicConfig called twice**: Only the first call has effect — subsequent calls are silently ignored.
+- **Lazy string evaluation**: `logger.debug(f"Expensive: {expensive_computation()}")` always evaluates — wrap in `if logger.isEnabledFor(logging.DEBUG)`.
+
+## Reflection Prompts
+- What is the difference between `logger.propagate = True` and `False` on a specific logger?
+- How does contextvars help with request-scoped logging in multi-threaded or async applications?
+- What are the trade-offs of JSON-structured logging vs plain text logging?
+---
+*Layer 2 established: logging internals, handlers, formatters, filters, contextvars, propagation.*

@@ -1,0 +1,57 @@
+# Layer 1 — error-handling
+
+## Concept Framing
+Errors are not failures — they are information. Python's exception system provides a structured mechanism for programs to detect that something has gone wrong (an exceptional condition), signal it clearly, and decide how to respond. Rather than crashing silently or returning a questionable result, exceptions allow code to distinguish between expected outcomes and unexpected conditions, and to handle each appropriately.
+
+## Concrete Familiar Analogies
+- **A smoke detector**: It raises an alarm (raises an exception) when smoke is detected. Other code can then respond — evacuate, call the fire department, or silence the alarm if it's a false alarm. The smoke detector doesn't fix the fire; it signals the condition so others can respond.
+- **A toll gate**: When a car approaches without the correct fare (ValueError), the gate doesn't try to guess — it stops the car and signals the problem. The driver can then pay and retry.
+- **A medical diagnostic alert**: A high temperature reading isn't an accusation — it's a signal that triggers further investigation. Exceptions are diagnostic alerts: they name the problem and let caller decide how to proceed.
+
+## Key Vocabulary
+- **Exception**: An object that represents an error condition, created and raised when something goes wrong.
+- **Traceback**: The printed record of the call stack at the point where an exception was raised — showing exactly which functions were active when the error occurred.
+- **try/except**: The block that attempts code (try) and catches any exceptions raised within it (except).
+- **Raising an exception**: Using `raise` to signal that an error condition has occurred, passing an exception object to the caller.
+- **Exception hierarchy**: Python exceptions form a tree, with BaseException at the root and specific types (ValueError, TypeError, KeyError) as branches.
+
+## Engagement Prompt
+What happens when you try to access a dictionary key that doesn't exist? Try: `d = {}; d["missing"]` in a REPL. You'll get a KeyError. Now wrap it in: `try: d["missing"]; except KeyError: print("Key not found!")`. What changed about the program's behaviour? Now try it without the except — what does the traceback look like?
+
+## Brief Worked Example
+
+```python
+# Catching specific exceptions
+def safe_divide(a, b):
+    try:
+        result = a / b
+    except ZeroDivisionError:
+        return float('inf')  # Or raise a more informative error
+    return result
+
+# Catching multiple exception types
+def parse_number(s):
+    try:
+        return int(s)
+    except (ValueError, TypeError) as e:
+        print(f"Cannot parse '{s}': {e}")
+        return None
+
+# The else clause — runs only if no exception was raised
+try:
+    with open("data.txt") as f:
+        content = f.read()
+except FileNotFoundError:
+    print("File not found!")
+else:
+    print(f"File loaded: {len(content)} characters")
+
+# Raising your own exceptions
+def withdraw(balance, amount):
+    if amount > balance:
+        raise ValueError(f"Insufficient funds: have {balance}, need {amount}")
+    return balance - amount
+```
+
+---
+*Layer 1 established: exception concept, try/except/else, raising and catching exceptions.*

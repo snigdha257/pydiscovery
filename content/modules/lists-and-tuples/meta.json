@@ -1,0 +1,31 @@
+{
+  "moduleId": "lists-and-tuples",
+  "tier": 1,
+  "title": "Lists and Tuples: Ordered Collections",
+  "philosophyAnchor": {
+    "thinker": "Ada Lovelace",
+    "work": "Notes on the Analytical Engine",
+    "year": 1843,
+    "connection": "Ada Lovelace's notes on Babbage's Analytical Engine contained the first algorithm designed for a machine — a sequence of operations on ordered lists of numbers. She understood that a machine capable of storing and accessing sequential positions was a machine capable of general computation. Python's lists and tuples are the direct descendants of her insight.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [1, 2, 3],
+  "vygotskyZone": { "min": 1, "max": 3 },
+  "prerequisiteModules": ["data-structures-lists"],
+  "estimatedDurationMinutes": {
+    "layer1": 30,
+    "layer2": 50,
+    "layer3": 70
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Lists as the numbered tape squares of a Turing machine — each position addressable by index.",
+    "feynman": "Lists as a train of freight cars — you can load/unload any car if you know its position in the sequence.",
+    "darwin": "Lists as the phylogenetic tree — ordered sequences that carry historical information in their arrangement."
+  },
+  "socraticQuestions": [
+    "What is the fundamental difference between a list and a tuple that makes one mutable and the other immutable?",
+    "Why can you append to a list but not to a tuple, and what are the consequences for performance?",
+    "How does the concept of a 'sequence' in Python connect to Ada Lovelace's idea of numbered operations?"
+  ]
+}

@@ -1,0 +1,62 @@
+# Layer 1 — pandas-intro
+
+## Concept Framing
+pandas is Python's primary library for tabular data analysis — providing DataFrame and Series objects that represent data as spreadsheets or database tables. Where NumPy handles homogeneous numerical arrays, pandas handles heterogeneous, columnar data where each column can have a different type. It's the workhorse of data science in Python.
+
+## Concrete Familiar Analogies
+- **A spreadsheet**: A DataFrame is like a spreadsheet in memory — rows and columns with labels, sortable, filterable, and aggregatable.
+- **A naturalist's field journal**: Each row is an observation (a specimen), each column is an attribute (species, location, date). pandas provides the tools to analyse patterns across observations.
+- **A pivot table generator**: Summarising, aggregating, and reorganising data by different dimensions — pandas makes this as easy as a spreadsheet.
+
+## Key Vocabulary
+- **DataFrame**: A two-dimensional labelled data structure — like a table with named rows and columns.
+- **Series**: A one-dimensional labelled array — like a single column of a DataFrame.
+- **Index**: The row labels of a DataFrame — can be default integer positions or meaningful labels (dates, IDs, etc.).
+- **Selection**: Getting a subset of data — by label (`.loc`), by position (`.iloc`), or by boolean mask.
+- **groupby**: Splitting a DataFrame into groups based on a column's values, then applying an aggregation function.
+
+## Engagement Prompt
+Create a DataFrame: `import pandas as pd; df = pd.DataFrame({"name": ["Alice", "Bob", "Carol"], "score": [95, 87, 92]})`. What does `df` display? Now try: `df[df.score > 90]` — what does this do? Now try: `df["name"].str.upper()` — what method is this using and why does it work on a string column?
+
+## Brief Worked Example
+
+```python
+import pandas as pd
+
+# Creating a DataFrame
+df = pd.DataFrame({
+    "name": ["Alice", "Bob", "Carol", "Dave"],
+    "department": ["Engineering", "Sales", "Engineering", "HR"],
+    "salary": [95000, 72000, 88000, 65000],
+    "years_exp": [5, 3, 7, 2]
+})
+
+print(df.head(2))  # First 2 rows
+print(df.shape)    # (4, 4) — rows x columns
+
+# Boolean indexing
+print(df[df.years_exp > 4])  # Rows where years_exp > 4
+
+# Groupby aggregation
+dept_avg = df.groupby("department")["salary"].mean()
+print(dept_avg)
+# department
+# Engineering    91500
+# HR             65000
+# Sales          72000
+
+# Adding calculated columns
+df["bonus"] = df["salary"] * 0.05
+df["tax"] = df["salary"] * 0.25
+df["take_home"] = df["salary"] - df["tax"] + df["bonus"]
+
+# Sorting
+print(df.sort_values("salary", ascending=False))
+
+# Handling missing data
+df.loc[1, "salary"] = None  # Introduce a missing value
+print(df.fillna(df["salary"].mean()))  # Fill with average
+```
+
+---
+*Layer 1 established: DataFrame, Series, selection, groupby, adding columns, sort.*

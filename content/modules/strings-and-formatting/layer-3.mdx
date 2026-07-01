@@ -1,0 +1,127 @@
+# Layer 3 — strings-and-formatting
+
+## Philosophical / Historical Connection
+
+Claude Shannon's *A Mathematical Theory of Communication* (1948) made a shocking claim: the *meaning* of a message is irrelevant to its transmission. What matters is the probability of each symbol — not what "CAT" means, but how likely "C" is to appear given that you've already seen "CA". Shannon stripped meaning from information entirely, reducing communication to the statistics of symbol sequences. The result — information entropy — is still measured in bits, and the entire digital communication infrastructure rests on his analysis.
+
+Python strings are the raw material of Shannon's theory. Every string is a sequence of discrete symbols drawn from a finite alphabet (Unicode code points), transmitted through a channel (a variable, a network socket, a file) to a receiver. When you format a string with f-strings or `.format()`, you are *encoding* structured data as a linear symbol sequence — a transformation from structured representation to linear text that is exactly what a Shannon encoder does.
+
+## Real-World Applications
+
+Text processing at scale involves understanding Shannon's concepts — redundancy, entropy, encoding — concretely. Consider building a custom log format parser that extracts structured fields from semi-structured log lines, then computes per-level statistics:
+
+```python
+import re
+from collections import Counter
+from datetime import datetime
+from typing import TypedDict
+
+class LogEntry(TypedDict):
+    timestamp: datetime
+    level: str
+    logger: str
+    message: str
+    module: str
+    line: int
+
+LOG_PATTERN = re.compile(
+    r"(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3})"
+    r" \|(?P<level>\w+)\|"
+    r" (?P<logger>[\w.]+)"
+    r" (?P<module>[\w.]+):(?P<line>\d+)"
+    r" - (?P<message>.+)",
+)
+
+def parse_log_line(line: str) -> LogEntry | None:
+    """Parse a structured log line into a typed dict."""
+    m = LOG_PATTERN.match(line)
+    if not m:
+        return None
+    return {
+        "timestamp": datetime.strptime(m["timestamp"], "%Y-%m-%d %H:%M:%S,%f"),
+        "level": m["level"],
+        "logger": m["logger"],
+        "module": m["module"],
+        "line": int(m["line"]),
+        "message": m["message"],
+    }
+
+def log_stats(lines: list[str]) -> dict:
+    """Compute Shannon entropy and frequency statistics for a log stream."""
+    entries = [parse_log_line(l) for l in lines if parse_log_line(l)]
+    levels = [e["level"] for e in entries]
+    level_counts = Counter(levels)
+
+    # Compute empirical entropy of log levels (Shannon's H)
+    total = len(levels)
+    entropy = -sum(
+        (count / total) * (count / total).bit_length()  # log2 approximation
+        for count in level_counts.values() if count > 0
+    )
+
+    return {
+        "total_lines": len(lines),
+        "parsed": len(entries),
+        "parse_rate": len(entries) / len(lines) if lines else 0,
+        "level_distribution": dict(level_counts),
+        "log_level_entropy_bits": round(entropy, 3),
+    }
+
+# Format log summaries as structured text (encoding back to Shannon's domain)
+def format_summary(stats: dict) -> str:
+    lines = [
+        f"=== Log Analysis Summary ({datetime.now().strftime('%Y-%m-%d %H:%M')}) ===",
+        f"Total lines:     {stats['total_lines']}",
+        f"Parse rate:      {stats['parse_rate']:.1%}",
+        f"Entropy (bits):  {stats['log_level_entropy_bits']}",
+        "Level counts:",
+    ]
+    for level, count in sorted(stats["level_distribution"].items()):
+        bar = "█" * int(count / stats['total_lines'] * 40)
+        lines.append(f"  {level:8s} {count:5d} {bar}")
+    return "\n".join(lines)
+```
+
+## Why It Matters
+
+Shannon showed that *compression* and *transmission* are two perspectives on the same operation: compression removes redundancy, transmission adds it back (via error-correcting codes). String formatting in Python involves a similar duality — f-strings and `.format()` take structured Python values and serialize them into text, losing type information in the process. Understanding this as a lossy transformation — not a neutral representation — is the key to knowing what you can and cannot recover from a formatted string.
+
+Shannon's entropy also tells you something practical: a log file with high entropy (near-uniform distribution of levels) carries more information per line than one dominated by "INFO" messages. You cannot compress what is already random — this is why compression tools do so well on structured logs and so poorly on encrypted data.
+
+## Advanced Patterns
+
+**Regular expression groups with named capture** for structured extraction from unstructured text:
+
+```python
+# Extracting structured data from unstructured text using named groups
+text = "Order 12345 placed by alice.smith@example.com for $1,299.99 (USD)"
+pattern = r"Order (?P<order_id>\d+) placed by (?P<email>[^\s]+) for \$(?P<amount>[\d,.]+) \((?P<currency>\w+)\)"
+
+m = re.search(pattern, text)
+if m:
+    order = m.groupdict()  # {'order_id': '12345', 'email': 'alice.smith@example.com', 'amount': '1,299.99', 'currency': 'USD'}
+```
+
+**Diff libraries** for computing the minimal edit distance between strings — a concrete application of information theory that quantifies how "different" two texts are:
+
+```python
+# Using difflib to measure sequence similarity (information-theoretic distance)
+import difflib
+
+a = "The quicke brown fox"
+b = "The quick brown fox"
+s = difflib.SequenceMatcher(None, a, b)
+edit_distance = s.distance()
+similarity_ratio = s.ratio()
+# edit_distance = 2 (extra 'e', missing character)
+# similarity_ratio ≈ 0.96
+```
+
+## Reflection Prompts
+
+- Shannon said meaning is irrelevant to information theory. When you write `f"Hello, {name}"`, is the string `f"Hello, {name}"` information in Shannon's sense, or does the Python f-string embed meaning in a way that pure Shannon information cannot capture?
+- Shannon's redundancy concept explains why typos in English are often readable — "The quicke brown fox" is still parsable because the redundancy of English absorbs single-character errors. What does this tell you about designing user-facing error messages — should you engineer redundancy into them?
+- Strings in Python are immutable. Shannon's channel can transmit symbols, but cannot modify them. Does the immutability of strings make them a better model of a Shannon channel than, say, a mutable bytearray?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

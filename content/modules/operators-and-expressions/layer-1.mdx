@@ -1,0 +1,43 @@
+# Layer 1 — operators-and-expressions
+
+## Concept Framing
+Operators are the verbs of computation — the symbols that tell the computer what to do with the values (operands) around it. An expression is any combination of operators and operands that Python can evaluate to produce a value. Together, they form the atomic units of computation, the smallest meaningful instructions in a program.
+
+## Concrete Familiar Analogies
+- **Mathematical operators**: `+`, `-`, `*`, `/` work exactly as you learned in school arithmetic, making the connection between mathematical reasoning and programmatic computation direct.
+- **Traffic signs**: Operators are like road signs telling traffic which direction to flow — merge, yield, stop at intersections.
+- **Cookbook measurements**: "2 cups flour + 1 cup water + heat" is an expression: combine these values with this operation to produce a result (dough).
+
+## Key Vocabulary
+- **Arithmetic operators**: `+`, `-`, `*`, `/`, `//` (floor division), `%` (modulo), `**` (exponentiation).
+- **Comparison operators**: `==` (equal), `!=` (not equal), `<`, `>`, `<=`, `>=`.
+- **Logical operators**: `and`, `or`, `not` — combine boolean values.
+- **Expression**: A combination of values, variables, and operators that evaluates to a single result.
+- **Operator precedence**: The rules determining which operators are evaluated first — `*` before `+`, `and` before `or`.
+
+## Engagement Prompt
+Consider the expression `10 + 5 * 2`. Does this equal `30` (10 + 5 = 15, then 15 * 2 = 30) or `20` (5 * 2 = 10, then 10 + 10 = 20)? Python follows mathematical precedence rules. Try it in a REPL and verify. Now try `(10 + 5) * 2` — what changes?
+
+## Brief Worked Example
+
+```python
+# Arithmetic operators
+result = 10 + 5 * 2      # Multiplication before addition → 20
+result2 = (10 + 5) * 2   # Parentheses override precedence → 30
+
+# Comparison operators
+print(10 > 5)            # True
+print(7 == 7.0)          # True (values are equal)
+print(7 is 7.0)          # False (different objects, different types)
+
+# Logical operators
+print(True and False)    # False — both must be True
+print(True or False)     # True — only one needs True
+print(not True)          # False — negation
+
+# Chained comparisons (Python特有的)
+print(3 < 5 < 7)         # True — equivalent to (3 < 5) and (5 < 7)
+```
+
+---
+*Layer 1 established: operators, expressions, precedence rules.*

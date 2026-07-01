@@ -1,0 +1,40 @@
+{
+  "moduleId": "sql-advanced",
+  "tier": 3,
+  "title": "SQL Advanced: Complex Queries and Optimisation",
+  "philosophyAnchor": {
+    "thinker": "Gottfried Wilhelm Leibniz",
+    "work": "Calculus Ratiocinator",
+    "year": 1650,
+    "connection": "Leibniz envisioned a universal symbolic language that could express all knowledge and a calculus for mechanically deriving consequences from premises. SQL — Structured Query Language — is the closest computing has come to this vision: a declarative symbolic language for expressing what data you want without specifying how to retrieve it, letting the database engine compute the derivation.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [
+    3,
+    4,
+    5
+  ],
+  "vygotskyZone": {
+    "min": 2,
+    "max": 4
+  },
+  "prerequisiteModules": [
+    "sqlite-fundamentals"
+  ],
+  "estimatedDurationMinutes": {
+    "layer1": 40,
+    "layer2": 60,
+    "layer3": 90
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "SQL as a declarative specification: unlike an imperative program, SQL says what you want, not how to compute it — the database engine is the universal machine that figures out the 'how'.",
+    "feynman": "The 'aha' moment of dimensional analysis in physics: SQL JOINs as a way of finding hidden relationships across dimensional tables.",
+    "darwin": "Phylogenetic inference as a complex JOIN: reconstructing evolutionary relationships by matching attributes across species tables."
+  },
+  "socraticQuestions": [
+    "What is the difference between a LEFT JOIN and an INNER JOIN, and what information does each preserve or discard?",
+    "How does an SQL query planner decide the order in which to join tables, and what does this tell us about query optimisation?",
+    "What makes a subquery fundamentally different from a CTE (Common Table Expression), and when does each serve better?"
+  ]
+}

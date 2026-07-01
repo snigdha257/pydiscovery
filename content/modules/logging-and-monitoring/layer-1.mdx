@@ -1,0 +1,65 @@
+# Layer 1 — logging-and-monitoring
+
+## Concept Framing
+Logging is the practice of writing structured records of events during program execution, creating a persistent trail that outlasts the program's run. Monitoring is the practice of observing a running system to detect, diagnose, and respond to issues. Together, they form the sensory system of production software — the eyes and ears of the operator.
+
+## Concrete Familiar Analogies
+- **Black box recorder**: An airplane's black box captures every communication and event, persisting even when the aircraft is destroyed. Logging captures program events, persisting even when the program crashes.
+- **A ship's instrument panel**: The captain doesn't watch the ocean directly for every measurement — instruments (logging) provide readings, and alarms (monitoring) alert when readings cross thresholds.
+- **A doctor's vital signs monitor**: Heart rate, temperature, blood pressure — continuous measurements (logging) with thresholds that trigger alerts (monitoring).
+
+## Key Vocabulary
+- **Logger**: An object used to send log messages at different severity levels (debug, info, warning, error, critical).
+- **Handler**: The component that decides what happens to a log message — write to file, send to console, or send to a remote service.
+- **Formatter**: The template that determines the structure of each log line — timestamp, level, module name, message.
+- **Log level**: The severity threshold — messages below the threshold are ignored. Setting DEBUG shows everything; setting ERROR shows only errors.
+- **Structured logging**: Logging in a machine-readable format (usually JSON) rather than plain text, enabling automated analysis.
+
+## Engagement Prompt
+Add `import logging; logging.basicConfig(level=logging.DEBUG)` to a script and add `logging.debug("Starting"), logging.info("Processing"), logging.warning("Slow response")` calls. Run it — what do you see? Now change the level to `logging.ERROR` — what disappears? Now add `logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')` — what changes?
+
+## Brief Worked Example
+
+```python
+import logging
+
+# Configure logging
+logging.basicConfig(
+    level=logging.DEBUG,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler("app.log"),      # Write to file
+        logging.StreamHandler()              # Also print to console
+    ]
+)
+
+logger = logging.getLogger(__name__)
+
+logger.debug("Debug info — only when troubleshooting")
+logger.info("Normal operation message")
+logger.warning("Something unexpected but recoverable")
+logger.error("Something went wrong")
+logger.critical("Program cannot continue")
+
+# Structured logging (Python 3.9+ or with logstash)
+import json
+class JSONFormatter(logging.Formatter):
+    def format(self, record):
+        return json.dumps({
+            "time": self.formatTime(record),
+            "level": record.levelname,
+            "message": record.getMessage(),
+            "module": record.module
+        })
+
+# Using logging in a function
+def divide(a, b):
+    logger.info(f"Computing {a} / {b}")
+    if b == 0:
+        logger.error("Division by zero!")
+        return float('inf')
+    return a / b
+```
+
+---
+*Layer 1 established: logging levels, handlers, formatters, structured logging.*

@@ -1,0 +1,76 @@
+# Layer 2 — csv-and-json
+
+## How It Actually Works
+The csv module's core is the reader object — an iterator that yields lists of strings, parsing each line according to the dialect. A Dialect defines how CSV fields are separated (delimiter), quoted, and line-terminated. The `Sniffer` class analyses a sample and guesses the dialect.
+
+JSON encoding/decoding goes through Python's data model: a `JSONEncoder` subclass can override `default()` to handle non-standard types, or you can register a custom `default` function with `json.dumps()`.
+
+## Code Examples with Output
+
+```python
+import csv
+import json
+import io
+
+# CSV with different delimiters
+data = [["name", "city", "age"], ["Alice", "New York", "30"], ["Bob", "London", "25"]]
+output = io.StringIO()
+writer = csv.writer(output)
+writer.writerows(data)
+print(output.getvalue())
+# name,city,age
+# Alice,New York,30
+# Bob,London,25
+
+# DictWriter — more readable and robust
+output = io.StringIO()
+fieldnames = ["name", "city", "age"]
+writer = csv.DictWriter(output, fieldnames=fieldnames)
+writer.writeheader()
+writer.writerow({"name": "Alice", "city": "New York", "age": 30})
+print(output.getvalue())
+
+# Auto-detect CSV dialect
+sample = "name;city;age\nAlice;NYC;30"
+dialect = csv.Sniffer().sniff(sample, delimiters=";")
+print(dialect.delimiter)  # ';'
+
+# Custom JSON encoding for datetime
+from datetime import datetime
+
+class EnhancedJSONEncoder(json.JSONEncoder):
+    def default(self, obj):
+        if isinstance(obj, datetime):
+            return obj.isoformat()
+        return super().default(obj)
+
+data = {"created": datetime.now(), "value": 42}
+print(json.dumps(data, cls=EnhancedJSONEncoder))
+# {"created": "2024-01-15T10:30:00.000000", "value": 42}
+
+# JSON lines — one JSON object per line (common in logging)
+data = [{"event": "click", "x": 100}, {"event": "scroll", "y": 200}]
+output = io.StringIO()
+for item in data:
+    output.write(json.dumps(item) + "\n")
+# For reading back:
+for line in output.getvalue().strip().split("\n"):
+    print(json.loads(line))
+```
+
+## Common Patterns
+- **CSV with QUOTE_MINIMAL**: Default — only quotes fields containing special characters.
+- **JSON streaming with orjson**: `pip install orjson` — 10x faster for large JSON files.
+- **NDJSON (Newline-delimited JSON)**: Each line is a separate, valid JSON — easy to append to and stream.
+
+## Edge Cases
+- **CSV with quoted commas**: `"Smith, John"` is one field — the reader handles this.
+- **Unicode in JSON**: Python 3's json module handles Unicode natively — `ensure_ascii=False` preserves non-ASCII characters.
+- **JSON vs dict roundtrip**: `json.loads(json.dumps(d)) == d` holds for JSON-serialisable types.
+
+## Reflection Prompts
+- Why does `csv.reader` return strings, not numbers, even when the CSV contains "42"?
+- What is the advantage of JSON Lines (ndjson) over a single JSON array for large datasets?
+- How would you handle a CSV with both quoted and unquoted fields, some containing embedded newlines?
+---
+*Layer 2 established: csv dialects, DictWriter, sniffer, custom JSON encoder, NDJSON.*

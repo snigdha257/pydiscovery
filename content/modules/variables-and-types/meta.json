@@ -1,0 +1,40 @@
+{
+  "moduleId": "variables-and-types",
+  "tier": 1,
+  "title": "Variables and Name Binding — Names, Objects, and the Map Between Them",
+  "philosophyAnchor": {
+    "thinker": "Gottlob Frege",
+    "work": "Über Sinn und Bedeutung",
+    "year": 1892,
+    "connection": "Variables are the bridge between Frege's sense and reference — a variable name (sense) points to a value (reference) that can change. Frege's distinction explains why `a = 5` and `a = 'hello'` assign different meanings to the same name.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [
+    0,
+    1,
+    2
+  ],
+  "vygotskyZone": {
+    "min": 1,
+    "max": 3
+  },
+  "prerequisiteModules": [
+    "python-basics"
+  ],
+  "estimatedDurationMinutes": {
+    "layer1": 25,
+    "layer2": 35,
+    "layer3": 55
+  },
+  "spacedReviewTriggerDays": 7,
+  "themeVariants": {
+    "turing": "Variables as named registers: symbolic addresses for stored values",
+    "feynman": "Variable names as mnemonic explanations to your future self",
+    "darwin": "Variable rebinding as adaptation: the same name evolving to hold different meanings"
+  },
+  "socraticQuestions": [
+    "What is the difference between `a = 5` and `a == 5`? Why is this distinction important?",
+    "When you say `b = a`, how many objects exist in memory? How does Python manage this?",
+    "What would happen if a variable could hold two values at the same time?"
+  ]
+}

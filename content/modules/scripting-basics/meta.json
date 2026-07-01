@@ -1,0 +1,31 @@
+{
+  "moduleId": "scripting-basics",
+  "tier": 1,
+  "title": "Scripting Basics: Automation from the Ground Up",
+  "philosophyAnchor": {
+    "thinker": "Rene Descartes",
+    "work": "Discourse on the Method",
+    "year": 1637,
+    "connection": "Descartes' method advocates breaking complex problems into discrete, manageable steps. Scripting is the direct enactment of this principle: writing a sequence of instructions that a machine can execute to accomplish a complex goal. The script is the method made executable.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [1, 2, 3],
+  "vygotskyZone": { "min": 1, "max": 3 },
+  "prerequisiteModules": ["python-basics", "file-io"],
+  "estimatedDurationMinutes": {
+    "layer1": 30,
+    "layer2": 45,
+    "layer3": 60
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Scripts as Turing machine programs — linear sequences of instructions that transform input tape to output tape.",
+    "feynman": "Automation as outsourcing repetition: a script is how a programmer avoids doing by hand what a computer can do automatically.",
+    "darwin": "Scripts as behavioural adaptations: fixed response patterns triggered by specific conditions, hardcoded in the organism's DNA."
+  },
+  "socraticQuestions": [
+    "What makes a script different from a program? Is this distinction meaningful or merely stylistic?",
+    "How does sys.argv enable command-line argument passing, and why is this important for script reusability?",
+    "Why is handling sys.exit() gracefully an important part of robust scripting?"
+  ]
+}

@@ -1,0 +1,53 @@
+# Layer 1 — lambda-and-functional
+
+## Concept Framing
+Lambda is Python's keyword for creating anonymous functions — small, unnamed functions defined inline where they're needed. In functional programming, functions are first-class citizens: they can be assigned to variables, passed as arguments to other functions, and returned as values. This paradigm treats computation as the evaluation of expressions rather than the execution of statements.
+
+## Concrete Familiar Analogies
+- **A hired specialist**: Rather than employing a permanent staff member for one task, you hire someone for a specific job and release them afterward. Lambda functions are hired specialists — used briefly, then discarded.
+- **A mathematical function**: f(x) = x² doesn't need a name to be useful when composed into larger expressions. Lambda functions embody this naming-free utility.
+- **A recipe card that can be handed to another chef**: A lambda is a recipe that can be passed around and used by other parts of the kitchen without needing a name posted on the wall.
+
+## Key Vocabulary
+- **Anonymous function**: A function without a name, created with the `lambda` keyword. `lambda x: x * 2` is an anonymous function that doubles its input.
+- **First-class function**: A function that can be stored in a variable, passed as an argument, or returned from another function.
+- **Higher-order function**: A function that takes functions as inputs or returns functions as outputs — e.g., `map()`, `filter()`, `sorted(key=...)`.
+- **map()**: Applies a function to every element in an iterable, returning an iterator of results.
+- **filter()**: Selects elements from an iterable for which a function returns True.
+
+## Engagement Prompt
+Try: `squares = list(map(lambda x: x**2, range(10)))`. What does this produce? Now try: `evens = list(filter(lambda x: x % 2 == 0, range(10)))`. What's the difference between map and filter here? Now ask: why might someone prefer a list comprehension over `map/filter` in Python?
+
+## Brief Worked Example
+
+```python
+# Lambda syntax — anonymous function
+square = lambda x: x ** 2
+print(square(7))  # 49
+
+# Lambda with multiple arguments
+add = lambda x, y: x + y
+print(add(3, 4))  # 7
+
+# Passing lambdas to higher-order functions
+words = ["banana", "apple", "cherry", "date"]
+# Sort by length
+print(sorted(words, key=lambda w: len(w)))
+# Output: ['date', 'apple', 'banana', 'cherry']
+
+# map() — transform each element
+numbers = [1, 2, 3, 4, 5]
+doubled = list(map(lambda x: x * 2, numbers))
+print(doubled)  # [2, 4, 6, 8, 10]
+
+# filter() — select elements
+evens = list(filter(lambda x: x % 2 == 0, numbers))
+print(evens)  # [2, 4]
+
+# Combining: get squares of even numbers
+even_squares = list(map(lambda x: x**2, filter(lambda x: x % 2 == 0, numbers)))
+print(even_squares)  # [4, 16]
+```
+
+---
+*Layer 1 established: lambda syntax, first-class functions, map/filter patterns.*

@@ -1,0 +1,40 @@
+{
+  "moduleId": "metaclasses",
+  "tier": 5,
+  "title": "Metaclasses: The Architects of Classes",
+  "philosophyAnchor": {
+    "thinker": "Aristotle",
+    "work": "Categories",
+    "year": 350,
+    "connection": "Aristotle distinguished between primary substances (individual beings) and secondary substances (the categories or types to which they belong). Metaclasses are the application of this distinction at the programming level: they are classes whose instances are themselves classes. A metaclass is the 'category of categories' — the type of types.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [
+    4,
+    5,
+    6
+  ],
+  "vygotskyZone": {
+    "min": 3,
+    "max": 5
+  },
+  "prerequisiteModules": [
+    "oop-deep-dive"
+  ],
+  "estimatedDurationMinutes": {
+    "layer1": 40,
+    "layer2": 65,
+    "layer3": 100
+  },
+  "spacedReviewTriggerDays": 21,
+  "themeVariants": {
+    "turing": "Metaclasses as the universal machine that builds other machines — classes as the blueprints, metaclasses as the factory that manufactures them.",
+    "feynman": "In particle physics, there's a hierarchy: particles, then fields that generate particles, then... what generates the fields? Metaclasses mirror this infinite regress.",
+    "darwin": "Metaclasses as the 'genetic code' of the class hierarchy — the mechanism that determines how classes themselves are generated and evolve."
+  },
+  "socraticQuestions": [
+    "What is the difference between '__new__' and '__init__' in a metaclass, and when does each get called?",
+    "Why is type() itself a metaclass — what does type(type) return, and why?",
+    "What practical problems do metaclasses solve that cannot be solved more simply with class factories or decorators?"
+  ]
+}

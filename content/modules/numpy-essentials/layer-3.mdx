@@ -1,0 +1,88 @@
+# Layer 3 — numpy-essentials
+
+## Philosophical / Historical Connection
+
+Georg Cantor's *Contributions to the Theory of Transfinite Numbers* (1895) established that collections are not merely aggregates of their elements — they are mathematical objects in their own right, with their own properties (cardinality, order type) that can be studied independently of what they contain. The set {2, 4, 6} is not identical to its elements; it has properties — being all even numbers, being of cardinality 3 — that transcend any individual member.
+
+NumPy extends Cantor's insight to numerical computation. When you operate on a NumPy array, you are not iterating over individual floats; you are treating the array as a unified mathematical object on which operations are defined as a whole. `arr.mean()`, `arr + arr2`, `arr.reshape((2, 3))` — each operation treats the collection as a first-class entity. The element-wise iteration that a Python `for` loop would require is replaced by a single, vectorised operation that applies uniformly across the entire collection.
+
+## Real-World Applications
+
+NumPy's vectorisation is the foundation of every modern scientific Python stack. Consider simulating the orbital mechanics of a three-body gravitational system — a computation that requires applying the same force law to thousands of position/velocity pairs per timestep:
+
+```python
+import numpy as np
+
+# Initial conditions: 1000 particles, positions and velocities in 3D
+n_particles = 1000
+positions = np.random.randn(n_particles, 3) * 1e11  # meters
+velocities = np.random.randn(n_particles, 3) * 1e4   # m/s
+masses = np.abs(np.random.randn(n_particles)) * 1e24  # kg
+
+G = 6.67430e-11  # gravitational constant
+
+def compute_accelerations(positions: np.ndarray, masses: np.ndarray) -> np.ndarray:
+    """Vectorised N-body gravitational acceleration."""
+    # Pairwise displacement vectors: shape (N, N, 3)
+    diff = positions[:, np.newaxis, :] - positions[np.newaxis, :, :]
+    # Pairwise squared distances: shape (N, N)
+    dist_sq = np.sum(diff ** 2, axis=2) + 1e-10  # softening to avoid singularities
+    # Pairwise distances
+    dist = np.sqrt(dist_sq)
+    # Force magnitudes via F = G*m1*m2/r^2
+    force_mag = G * masses[:, np.newaxis] * masses[np.newaxis, :] / dist_sq
+    # Avoid self-force: zero diagonal
+    np.fill_diagonal(force_mag, 0.0)
+    # Net force on each particle: sum over all other particles
+    forces = force_mag[:, :, np.newaxis] * diff / dist[:, :, np.newaxis]
+    return np.sum(forces, axis=1) / masses[:, np.newaxis]
+
+def timestep(positions, velocities, masses, dt=1.0):
+    acc = compute_accelerations(positions, masses)
+    velocities += acc * dt
+    positions += velocities * dt
+    return positions, velocities
+
+# Run simulation
+for step in range(1000):
+    positions, velocities = timestep(positions, velocities, masses)
+```
+
+Every `positions[:, np.newaxis, :] - positions[np.newaxis, :, :]` operation replaces an explicit triple-nested `for` loop. The computation that would take minutes in pure Python completes in seconds with NumPy.
+
+## Why It Matters
+
+Cantor showed that the leap from thinking about elements to thinking about collections is not merely practical — it is epistemically transformative. NumPy shows the same thing computationally. When you write `arr.std()`, you are asking a question about the *distribution* as an object, not about individual values. This shift in perspective — from elements to whole-collections — is what makes vectorised programming powerful.
+
+Broadcasting extends this further: just as Cantor showed that sets of different sizes can be compared and combined through well-defined rules, NumPy's broadcasting rules define how arrays of different shapes interact. The rule is not arbitrary — it follows a clear logic (prepend 1s to smaller shapes, expand along 1-dimensions, error on mismatch) that is worth understanding deeply.
+
+## Advanced Patterns
+
+**Strided views** avoid copying: `arr[::2, ::2]` creates a view that references the same memory as the original array, reinterpreting its layout. Understanding striding is key to performance — operations on views cost O(1) memory regardless of array size:
+
+```python
+arr = np.arange(20).reshape(4, 5)
+print(arr.flags["OWNDATA"])  # True: arr owns its data
+view = arr[::2, ::2]
+print(view.flags["OWNDATA"])  # False: view borrows arr's memory
+print(view.base is arr)       # True: confirms view's origin
+```
+
+**Structured arrays** treat rows as typed records — NumPy's answer to tabular data before pandas existed:
+
+```python
+particles = np.array(
+    [(0.1, 0.2, 0.3, 1.0), (0.4, 0.5, 0.6, 2.0)],
+    dtype=[("x", "f4"), ("y", "f4"), ("z", "f4"), ("mass", "f4")]
+)
+print(particles["mass"])  # array([1., 2.], dtype=float32)
+```
+
+## Reflection Prompts
+
+- Cantor faced fierce resistance for suggesting that infinities could be compared and classified. What does it mean that NumPy treats *finite* collections as first-class objects — is this a trivial observation or does it change how you think about programming?
+- Broadcasting removes the need for explicit loops — but it can also hide the computational complexity of what you're doing. When is the clarity of broadcasting worth the risk of hidden O(n²) behaviour?
+- Cantor's sets have no order in the sense of being "indexed" — they are defined by membership. NumPy arrays are explicitly ordered by integer index. What does this difference tell you about the relationship between mathematical sets and computational arrays?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

@@ -1,0 +1,40 @@
+{
+  "moduleId": "csv-and-json",
+  "tier": 3,
+  "title": "CSV and JSON: Structured Data Exchange",
+  "philosophyAnchor": {
+    "thinker": "Claude E. Shannon",
+    "work": "A Mathematical Theory of Communication",
+    "year": 1948,
+    "connection": "Shannon's information theory distinguished between the semantic meaning of a message and its mechanical transmission. CSV and JSON are the two dominant formats for encoding structured data for machine transmission: they define agreed-upon syntaxes for representing nested, structured information in flat text, enabling communication between systems regardless of their internal representations.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [
+    1,
+    2,
+    3
+  ],
+  "vygotskyZone": {
+    "min": 2,
+    "max": 4
+  },
+  "prerequisiteModules": [
+    "file-io"
+  ],
+  "estimatedDurationMinutes": {
+    "layer1": 30,
+    "layer2": 45,
+    "layer3": 65
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Data formats as tape encodings — agreed-upon schemes for representing structured states in linear text.",
+    "feynman": "Translation between languages without loss of meaning: the physics of signal encoding and decoding.",
+    "darwin": "Two species occupying the same niche: CSV and JSON both solve data interchange but through different evolutionary paths."
+  },
+  "socraticQuestions": [
+    "Why is JSON considered a 'schema-less' format while CSV requires column agreement between producer and consumer?",
+    "What are the fundamental limitations of CSV that make JSON necessary for nested or hierarchical data?",
+    "How does the difference between csv.reader and csv.DictWriter reflect the difference between positional and named data?"
+  ]
+}

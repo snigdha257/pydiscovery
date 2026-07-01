@@ -1,0 +1,81 @@
+# Layer 2 — testing-with-pytest
+
+## How It Actually Works
+pytest discovers tests by filename convention (`test_*.py` or `*_test.py`) and function convention (`test_*()`). It registers fixtures via dependency injection — a fixture function decorated with `@pytest.fixture` is called and its return value passed to test functions that list it as a parameter. Fixtures can request other fixtures, forming a dependency graph.
+
+pytest parametrises tests with `@pytest.mark.parametrize("arg", [values])` — the test is run once for each value combination. Markers allow custom test categorisation and selection via `pytest -m marker_name`.
+
+## Code Examples with Output
+
+```python
+import pytest
+
+# Fixtures with setup/teardown
+@pytest.fixture
+def sample_data():
+    data = {"users": [], "count": 0}
+    yield data
+    # teardown — runs after test
+    print(f"Cleaning up {data}")
+
+@pytest.fixture
+def db_connection():
+    conn = create_test_db()
+    yield conn
+    conn.close()
+
+def test_user_count(db_connection, sample_data):
+    sample_data["users"].append({"id": 1, "name": "Alice"})
+    assert len(sample_data["users"]) == 1
+
+# Parametrisation — test multiple inputs
+@pytest.mark.parametrize("input,expected", [
+    (1, 1),
+    (0, 0),
+    (-1, 1),
+    (0.5, 0.25),
+])
+def test_square(input, expected):
+    assert abs(input**2 - expected) < 1e-9
+
+# Fixtures with autouse — runs for every test in scope
+@pytest.fixture(autouse=True)
+def reset_global():
+    global _cache
+    _cache = {}
+    yield
+    _cache = {}
+
+# Custom markers and selective running
+@pytest.mark.slow
+@pytest.mark.integration
+def test_full_pipeline():
+    pass
+
+# Run: pytest -m "not slow"  — skips slow tests
+# Run: pytest -m integration — only integration tests
+
+# pytest.ini or pyproject.toml for configuration
+# [tool.pytest.ini_options]
+# minversion = "7.0"
+# testpaths = ["tests"]
+# python_files = "test_*.py"
+# addopts = "-v --tb=short"
+```
+
+## Common Patterns
+- **conftest.py**: Fixtures defined here are automatically available to all tests in the directory.
+- **Fixture scopes**: `@pytest.fixture(scope="session")` runs once per test session vs `"function"` (default).
+- **tmp_path fixture**: Pytest provides a temporary directory per test — `def test_file(tmp_path):`.
+
+## Edge Cases
+- **Fixture parametrisation**: `pytest.fixture(params=[...])` parametrises the fixture itself.
+- **Module-level fixtures**: `scope="module"` runs the fixture once per test module, not per test.
+- **pytest.warns**: `with pytest.warns(UserWarning):` asserts that a warning is raised.
+
+## Reflection Prompts
+- When a fixture is a parameter to multiple test functions, is the fixture's yield executed once or multiple times?
+- How does parametrisation interact with fixtures — what is the total number of test runs for `n` test functions × `m` parametrised values?
+- Why does pytest not use class-based test classes the way unittest does?
+---
+*Layer 2 established: fixture injection, scopes, parametrisation, conftest, markers, pytest config.*

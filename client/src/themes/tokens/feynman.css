@@ -1,0 +1,33 @@
+/* ============================================================
+   Theme: Feynman
+   Inspiration: chalk on a blackboard, academic warmth
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@300;400;600&family=Fira+Code:wght@400;500&display=swap');
+
+[data-theme="feynman"] {
+  /* Surfaces */
+  --color-surface:        #FEFAE0;
+  --color-surface-elevated: #F5F0C8;
+
+  /* Text */
+  --color-text-primary:   #2C2C2C;
+  --color-text-secondary: #666666;
+
+  /* Accent */
+  --color-accent:         #CC2936;
+  --color-accent-muted:   rgba(204, 41, 54, 0.12);
+
+  /* Code */
+  --color-code-bg:        #EDE9D0;
+
+  /* Status */
+  --color-success:        #2E7D32;
+  --color-warning:        #E65100;
+  --color-error:          #CC2936;
+
+  /* Fonts */
+  --font-display: 'Playfair Display', Georgia, serif;
+  --font-body:    'Source Sans 3', system-ui, sans-serif;
+  --font-code:    'Fira Code', monospace;
+}

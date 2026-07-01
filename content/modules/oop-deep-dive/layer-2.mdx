@@ -1,0 +1,88 @@
+# Layer 2 — oop-deep-dive
+
+## How It Actually Works
+Python's MRO (Method Resolution Order) for single inheritance is straightforward depth-first left-to-right. For multiple inheritance, Python 3 uses C3 linearisation: a deterministic algorithm that ensures a consistent order across the hierarchy and prevents the "diamond problem" of repeated base class calls. Inspect it with `MyClass.__mro__` or `MyClass.mro()`.
+
+The Liskov Substitution Principle (LSP) states that a subclass must be substitutable for its base class without altering program correctness. In Python, this is a convention rather than enforced — no language mechanism prevents you from violating LSP, but violating it leads to fragile, surprising code.
+
+## Code Examples with Output
+
+```python
+# MRO in action — multiple inheritance
+class A:
+    def who(self): return "A"
+
+class B(A):
+    def who(self): return "B"
+
+class C(A):
+    def who(self): return "C"
+
+class D(B, C):  # D.b who? B? C? A?
+    pass
+
+d = D()
+print(d.who())    # B — D's who() is inherited from B
+print(D.__mro__)  # (D, B, C, A, object) — B searched before C
+
+# Abstract base classes
+from abc import ABC, abstractmethod
+
+class Shape(ABC):
+    @abstractmethod
+    def area(self) -> float:
+        pass
+    
+    @property
+    @abstractmethod
+    def name(self) -> str:
+        pass
+
+class Circle(Shape):
+    def __init__(self, radius):
+        self.radius = radius
+    
+    def area(self) -> float:
+        return 3.14159 * self.radius ** 2
+    
+    @property
+    def name(self) -> str:
+        return "circle"
+
+# s = Shape()  # TypeError — can't instantiate ABC
+c = Circle(1.0)  # OK
+print(c.area())  # 3.14159
+
+# Mixins — classes designed for multiple inheritance
+class Logged:
+    def log(self, msg):
+        print(f"LOG: {msg}")
+
+class Timestamped(Logged):
+    from datetime import datetime
+    def log(self, msg):
+        print(f"{self.datetime.now()}: {msg}")
+
+class TimestampedDict(dict, Timestamped):
+    pass
+
+td = TimestampedDict({"a": 1})
+td.log("test")  # 2024-01-15 10:30:00.000000: test
+```
+
+## Common Patterns
+- **Template Method pattern**: Base class defines the algorithm skeleton; subclasses override specific steps.
+- **Mixins**: Classes providing additional behaviour to be combined with other classes — not designed to be instantiated alone.
+- **Composition over inheritance**: `class Engine: ...; class Car: def __init__(self): self._engine = Engine()`.
+
+## Edge Cases
+- **MRO and super()**: `super()` follows the MRO of the *current class*, not the caller — cooperative multiple inheritance requires all methods to call `super()`.
+- **__init__ vs __new__**: `__new__` creates and returns the object; `__init__` initialises it. Rarely needed in normal classes.
+- **Dataclass and __eq__**: Auto-generated `__eq__` compares all fields — mutable fields compared by identity (id) if not hashable.
+
+## Reflection Prompts
+- What does `super()` actually do — what class does it call and from where in the MRO?
+- If class D inherits from B and C, both of which inherit from A, and B and C both override a method from A — which version does D inherit?
+- Why does `dataclass(eq=True, frozen=True)` make instances safely hashable?
+---
+*Layer 2 established: MRO, C3 linearisation, ABC, abstractmethod, mixins, super() semantics.*

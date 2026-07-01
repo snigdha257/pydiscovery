@@ -1,0 +1,50 @@
+# Layer 1 — file-io
+
+## Concept Framing
+File I/O (Input/Output) is the bridge between a program's ephemeral memory and the persistent world of storage. When a program writes to a file, it creates a lasting record that survives the program's termination. When it reads from a file, it recovers information from previous sessions. This persistence is what transforms programs from one-shot calculations into ongoing tools.
+
+## Concrete Familiar Analogies
+- **A lab notebook**: A scientist's notes outlast any single experiment — they preserve observations for future reference. Files are a program's notebook.
+- **A savings account**: The balance exists in persistent storage (the bank's record) and is retrieved each time you check it. Without file storage, your program's data vanishes when it ends.
+- **A recording vs live performance**: A live performance exists only in the moment; a recording persists. File I/O transforms computation from a live performance into a recordable, replayable event.
+
+## Key Vocabulary
+- **File handle**: An object returned by `open()` that provides access to the file's contents.
+- **Context manager**: The `with` statement that automatically closes a file when the block exits, even if an exception occurs.
+- **Text mode vs binary mode**: Text mode (`"r"`, `"w"`) interprets bytes as text with an encoding; binary mode (`"rb"`, `"wb"`) reads raw bytes.
+- **Path**: A string specifying the location of a file in the filesystem. Absolute paths start from root; relative paths start from the current directory.
+- **Encoding**: The scheme (usually UTF-8) that maps characters to bytes. Text mode uses an encoding; binary mode ignores it.
+
+## Engagement Prompt
+Create a file called `notes.txt` with some text in it. Now write Python code to read it back. Try using `open()` without `with` — what happens if you don't call `close()`? Now use `with open(...) as f:` — what difference does the context manager make? What happens if the file doesn't exist when you open it for reading vs writing?
+
+## Brief Worked Example
+
+```python
+# Writing to a file
+with open("hello.txt", "w", encoding="utf-8") as f:
+    f.write("Hello, file!\n")
+    f.write("Second line.\n")
+
+# Reading back
+with open("hello.txt", "r", encoding="utf-8") as f:
+    content = f.read()
+    print(content)
+
+# Reading line by line
+with open("hello.txt", "r") as f:
+    for line in f:
+        print(line.strip())
+
+# Appending (not overwriting)
+with open("hello.txt", "a") as f:
+    f.write("Third line added later.\n")
+
+# Binary mode for non-text files
+with open("image.png", "rb") as f:
+    data = f.read()
+    print(f"Image size: {len(data)} bytes")
+```
+
+---
+*Layer 1 established: file open/read/write/append, context managers, text vs binary mode.*

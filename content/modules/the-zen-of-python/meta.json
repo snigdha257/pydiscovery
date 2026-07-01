@@ -1,0 +1,39 @@
+{
+  "moduleId": "the-zen-of-python",
+  "tier": 0,
+  "title": "The Zen of Python — Philosophy, Design Principles, and Beautiful Code",
+  "philosophyAnchor": {
+    "thinker": "William of Ockham",
+    "work": "Principle of Parsimony (Occam's Razor)",
+    "year": 1320,
+    "connection": "Ockham's Razor — 'Entities must not be multiplied beyond necessity' — is the philosophical core of the Zen of Python. PEP 20 distills 19 aphorisms that teach when to prefer simplicity over cleverness, explicitness over implicit, and readability over brevity.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [
+    1,
+    2,
+    3
+  ],
+  "vygotskyZone": {
+    "min": 0,
+    "max": 2
+  },
+  "prerequisiteModules": [],
+  "estimatedDurationMinutes": {
+    "layer1": 20,
+    "layer2": 30,
+    "layer3": 45
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "The Zen of Python as a design philosophy for API surfaces",
+    "feynman": "Explaining 'explicit is better than implicit' using a concrete before/after code comparison",
+    "darwin": "The Zen as evolved conventions — how community practice shapes what 'beautiful' means in Python"
+  },
+  "socraticQuestions": [
+    "Try to write 'simple' and 'complex' versions of the same function. What makes one feel simpler than the other, even if they're the same length?",
+    "'There should be one obvious way to do it' — can you find cases in Python where this ideal is violated? How does the Zen help you choose?",
+    "The Zen prioritises readability. But readability for whom — an expert, a beginner, or the computer? Can you have code that is readable to one but not the other?",
+    "Which aphorism do you find most surprising or counterintuitive? Why might Python's designers have put it in the Zen?"
+  ]
+}

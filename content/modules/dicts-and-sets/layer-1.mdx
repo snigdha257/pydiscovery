@@ -1,0 +1,103 @@
+# Layer 1 — dicts-and-sets
+
+## The Rosetta Stone as a Metaphor for Dictionaries
+
+The Rosetta Stone (196 BCE) contained a decree issued by King Ptolemy V in three scripts: Ancient Egyptian Hieroglyphic, Demotic script, and Ancient Greek. For 1,400 years, Hieroglyphic was unreadable — until Jean-François Champollion realised in 1822 that the same decree appeared in all three scripts. By matching the Greek text (which he could read) to the Hieroglyphic text (which he could see), he could decode the Hieroglyphic.
+
+This is exactly how a Python dictionary works: a **key** (in one language) maps to a **value** (in another language). You don't find items by position — you find them by *correspondence*.
+
+```python
+# The Rosetta Stone decoded: meaning found by correspondence
+translation = {
+    "𓂀": "eye",        # The eye hieroglyph → English word "eye"
+    "𓃀": "strength",   # The lion hieroglyph → English word "strength"
+    "𓆣": "god",        # The god hieroglyph → English word "god"
+}
+
+print(translation["𓂀"])  # 'eye' — lookup by correspondence, not position
+```
+
+## What Is a Dictionary?
+
+A dictionary (`dict`) in Python maps **keys** to **values**. Keys must be **hashable** (immutable, like strings, numbers, tuples). Values can be any object:
+
+```python
+phone_book = {
+    "Alice": "555-1234",
+    "Bob": "555-5678",
+    "Carol": "555-9012",
+}
+
+print(phone_book["Alice"])  # "555-1234"
+
+# Values can be any type
+student = {
+    "name": "Alex",
+    "grades": [92, 87, 95],
+    "active": True,
+}
+
+print(student["grades"])  # [92, 87, 95]
+```
+
+## Accessing and Modifying
+
+```python
+d = {"a": 1, "b": 2}
+
+# Access
+print(d["a"])       # 1
+print(d.get("c"))   # None (key not found, no error)
+print(d.get("c", 0)) # 0 (default value for missing key)
+
+# Add or update
+d["c"] = 3          # Add new key
+d["a"] = 10         # Update existing key
+
+# Remove
+del d["a"]
+b_value = d.pop("b")  # Remove and return the value
+```
+
+## Sets: Unique, Unordered Membership
+
+A `set` in Python is a collection with **no duplicates** and **no order**:
+
+```python
+colors = {"red", "green", "blue", "red"}  # 'red' appears once
+print(colors)  # {'green', 'red', 'blue'} (order may vary)
+
+# Set operations
+A = {1, 2, 3, 4}
+B = {3, 4, 5, 6}
+
+print(A | B)   # Union: {1, 2, 3, 4, 5, 6}
+print(A & B)   # Intersection: {3, 4}
+print(A - B)   # Difference: {1, 2}
+print(A ^ B)   # Symmetric difference: {1, 2, 5, 6}
+```
+
+## Membership Testing
+
+Sets are optimised for membership testing — checking whether an element is in a collection:
+
+```python
+allowed_users = {"alice", "bob", "carol"}
+user_input = "dave"
+
+if user_input in allowed_users:
+    print("Access granted")
+else:
+    print("Access denied")
+```
+
+Membership testing in a set is O(1) on average — constant time regardless of set size. Compare to a list, which requires O(n) linear search.
+
+## Reflection Prompts
+
+- Champollion used the Greek text as a "key" to decode the Hieroglyphic "value." How is this similar to using a dictionary key to retrieve a value in Python?
+- What would it mean for a dictionary to be "ordered"? Does the order of keys in a dict matter in Python today?
+
+---
+
+*Layer 1 established: dict as key-value correspondence, basic operations, sets as unique membership collections, membership testing.*

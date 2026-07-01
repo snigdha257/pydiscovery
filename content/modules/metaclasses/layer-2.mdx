@@ -1,0 +1,83 @@
+# Layer 2 — metaclasses
+
+## How It Actually Works
+When Python evaluates a class statement, it assembles the namespace (namespace dict), collects base classes, determines the metaclass, and then calls `metaclass(name, bases, namespace)`. The result is a new class object. For normal classes, `metaclass = type`. For classes with `metaclass=MyMeta`, `metaclass = MyMeta`.
+
+The key hooks are `__new__` (controls class creation — modify namespace before class is built) and `__init__` (initialises the class after creation). The `__call__` method of a metaclass controls what happens when you call the class — for `type`, this is how instances are created.
+
+## Code Examples with Output
+
+```python
+# Basic metaclass — auto-register classes
+class RegistryMeta(type):
+    _registry = {}
+    
+    def __new__(mcs, name, bases, namespace):
+        cls = super().__new__(mcs, name, bases, namespace)
+        if namespace.get("_register", True):
+            RegistryMeta._registry[name] = cls
+        return cls
+    
+    @classmethod
+    def get_class(mcs, name):
+        return mcs._registry.get(name)
+
+class Animal(metaclass=RegistryMeta):
+    _register = True
+
+class Dog(Animal):
+    pass
+
+print(RegistryMeta._registry)  # {'Animal': ..., 'Dog': ...}
+
+# Enforcing method implementation
+class EnforceMeta(type):
+    def __new__(mcs, name, bases, namespace):
+        cls = super().__new__(mcs, name, bases, namespace)
+        # Check that abstract methods are actually overridden
+        for attr_name in getattr(cls, "_abstract_methods_", []):
+            if not hasattr(cls, attr_name) or \
+               getattr(cls, attr_name).__qualname__.startswith("ABC"):
+                raise TypeError(f"Must implement {attr_name}")
+        return cls
+
+# ORM field registration as metaclass use case
+class Field:
+    def __init__(self, column_type):
+        self.column_type = column_type
+
+class ModelMeta(type):
+    _fields = {}
+    
+    def __new__(mcs, name, bases, namespace):
+        cls = super().__new__(mcs, name, bases, namespace)
+        fields = {}
+        for k, v in namespace.items():
+            if isinstance(v, Field):
+                fields[k] = v
+        mcs._fields[name] = fields
+        return cls
+
+class User(metaclass=ModelMeta):
+    name = Field("VARCHAR(255)")
+    age = Field("INTEGER")
+
+print(ModelMeta._fields["User"])  # {'name': Field(...), 'age': Field(...)}
+```
+
+## Common Patterns
+- **ORM model registration**: Metaclass collects field definitions at class definition time.
+- **Enforcing coding standards**: Reject classes that don't define required methods.
+- **Plugin systems**: Metaclass registers classes in a global registry on definition.
+
+## Edge Cases
+- **`type` itself**: `type(type)` is `type` — type is its own metaclass. This is the only instance of a class being its own metaclass.
+- **Metaclass conflicts**: If a class inherits from multiple classes with different metaclasses, Python raises a metaclass conflict.
+- **`__call__` in metaclass**: Controls what happens when `ClassName()` is called — the instance creation protocol.
+
+## Reflection Prompts
+- What would happen if a metaclass's `__new__` returned a non-class object? What breaks?
+- How does `dataclass` use the fact that it is implemented with a decorator rather than a metaclass?
+- When would you prefer a class factory function over a metaclass for the same goal?
+---
+*Layer 2 established: __new__, __init__, __call__, RegistryMeta, ORM field registration, metaclass conflicts.*

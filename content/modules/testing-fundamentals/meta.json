@@ -1,0 +1,41 @@
+{
+  "moduleId": "testing-fundamentals",
+  "tier": 4,
+  "title": "Testing Fundamentals: The Scientific Method in Code",
+  "philosophyAnchor": {
+    "thinker": "Marie Curie",
+    "work": "Research on Radioactive Substances (thesis)",
+    "year": 1903,
+    "connection": "Curie's research methodology embodied rigorous, repeatable experimentation — every claim about radium's properties was verified through multiple independent trials. Software testing applies this same epistemic discipline: constructing repeatable experiments (tests) that verify claims (assertions) about code behaviour, ensuring that what we believe about our programs matches what they actually do.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [
+    2,
+    3,
+    4
+  ],
+  "vygotskyZone": {
+    "min": 3,
+    "max": 5
+  },
+  "prerequisiteModules": [
+    "functions-and-scope",
+    "error-handling"
+  ],
+  "estimatedDurationMinutes": {
+    "layer1": 35,
+    "layer2": 55,
+    "layer3": 80
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Testing as machine verification — does the program halt in the expected state, or does it diverge into unexpected behaviour?",
+    "feynman": "Reproducibility as the cornerstone of science: a result that cannot be replicated is not a result at all.",
+    "darwin": "Fitness testing in evolution — natural selection as an automated test suite that runs continuously on every organism."
+  },
+  "socraticQuestions": [
+    "What is the distinction between a unit test and an integration test, and why does this distinction matter?",
+    "How does test-driven development (TDD) invert the typical order of implementation and verification?",
+    "Why might 100% code coverage not guarantee that a program is correct?"
+  ]
+}

@@ -1,0 +1,94 @@
+# Layer 2 — dataclasses-and-orms
+
+## How It Actually Works
+@dataclass generates methods based on the class annotations at class creation time, not at instantiation time. The `field()` function customises individual fields: `default_factory` is a callable that produces the default value when each instance is created (solving the mutable default argument problem), while `default` is a fixed value.
+
+ORMs like SQLAlchemy work by mapping Python classes to database tables. A `Model` class has attributes that correspond to table columns. When you query the database, the ORM builds Python objects from rows; when you save, it generates the appropriate INSERT or UPDATE SQL.
+
+## Code Examples with Output
+
+```python
+from dataclasses import dataclass, field
+from typing import Optional
+import sqlite3
+
+# dataclass with factory for mutable default
+@dataclass
+class Task:
+    title: str
+    tags: list[str] = field(default_factory=list)  # Each instance gets fresh list
+    completed: bool = False
+    id: Optional[int] = None
+
+t1 = Task("Write docs", tags=["writing"])
+t2 = Task("Review PR")
+print(t1.tags)   # ['writing']
+print(t2.tags)   # [] — independent lists!
+
+# Compare dataclass eq generation
+@dataclass
+class Point:
+    x: float
+    y: float
+
+p1 = Point(1.0, 2.0)
+p2 = Point(1.0, 2.0)
+print(p1 == p2)  # True — field-by-field comparison
+
+# post-init processing
+@dataclass
+class Rectangle:
+    width: float
+    height: float
+    
+    def __post_init__(self):
+        if self.width < 0 or self.height < 0:
+            raise ValueError("Dimensions must be non-negative")
+        self._area = self.width * self.height
+    
+    @property
+    def area(self):
+        return self._area
+
+# ORM example with sqlite3
+conn = sqlite3.connect(":memory:")
+conn.execute("""
+    CREATE TABLE products (
+        id INTEGER PRIMARY KEY,
+        name TEXT,
+        price REAL
+    )
+""")
+conn.execute("INSERT INTO products VALUES (NULL, ?, ?)", ("Widget", 9.99))
+conn.commit()
+
+class Product:
+    def __init__(self, id, name, price):
+        self.id, self.name, self.price = id, name, price
+    def __repr__(self):
+        return f"Product({self.id}, {self.name!r}, {self.price})"
+    @classmethod
+    def all(cls, conn):
+        cursor = conn.execute("SELECT id, name, price FROM products")
+        return [cls(*row) for row in cursor.fetchall()]
+
+print(Product.all(conn))
+# [Product(1, 'Widget', 9.99)]
+```
+
+## Common Patterns
+- **Dataclass as DTO**: Data Transfer Object — pure data, no behaviour, easy serialisation.
+- **Slots for memory efficiency**: `@dataclass(slots=True)` (Python 3.10+) — prevents dynamic attribute assignment and reduces memory.
+- **ORM pattern**: Each model class has `save()`, `delete()`, and class methods `find()`, `all()`.
+
+## Edge Cases
+- **field with default and default_factory**: Cannot mix in older Python (pre-3.10) without careful ordering.
+- **hash=True on mutable dataclass**: Auto-generated `__hash__` uses id, not field values — may break set/dict semantics.
+- **ORM identity vs equality**: Two ORM objects for the same database row are different Python objects with `==` comparing fields, not identity.
+
+## Reflection Prompts
+- What is the mutable default argument problem and how does `default_factory` solve it?
+- If you set `frozen=True` on a dataclass, can you still modify a list field? What about replacing it entirely?
+- How does an ORM's Unit of Work pattern differ from direct SQL execution?
+---
+*Layer 2 established: field(), post_init, ORM mapping, slots, frozen, auto-generated methods.*

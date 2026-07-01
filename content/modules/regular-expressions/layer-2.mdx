@@ -1,0 +1,66 @@
+# Layer 2 — regular-expressions
+
+## How It Actually Works
+Python's `re` module compiles patterns into finite automata — either a DFA (deterministic finite automaton) for simple matches or an NFA (non-deterministic) for complex patterns. The `re.compile()` function pre-compiles a pattern into a Pattern object that can be reused efficiently across many matches. The engine uses backtracking: when a partial match fails, it tries alternative paths. This can cause catastrophic backtracking on certain patterns.
+
+Regex patterns are matched against the input left-to-right; the engine finds the leftmost match (not the best match). Greedy quantifiers (`*`, `+`) match as much as possible, then backtrack; non-greedy (`*?`, `+?`) match as little as possible.
+
+## Code Examples with Output
+
+```python
+import re
+
+# Compiled patterns for reuse
+email_pattern = re.compile(r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}")
+matches = email_pattern.findall("Email alice@x.com or bob@y.io here")
+print(matches)  # ['alice@x.com', 'bob@y.io']
+
+# Capture groups
+log = "2024-01-15 ERROR: Connection refused [request_id=abc123]"
+pattern = re.compile(r"(\d{4}-\d{2}-\d{2}) (\w+): (.+)")
+m = pattern.match(log)
+date, level, msg = m.groups()
+print(date, level, msg)
+
+# Named groups
+pattern = re.compile(
+    r"(?P<date>\d{4}-\d{2}-\d{2}) (?P<level>\w+): (?P<msg>.*)"
+)
+m = pattern.match(log)
+print(m.group("date"), m.group("level"), m.groupdict())
+
+# Greedy vs non-greedy
+html = "<div>content</div><div>more</div>"
+print(re.search(r"<div>.*</div>", html).group())  # "<div>content</div><div>more</div>" — greedy
+print(re.search(r"<div>.*?</div>", html).group()) # "<div>content</div>" — non-greedy
+
+# Lookahead and lookbehind — don't consume characters
+text = "price: $100, but discounted to $80"
+print(re.findall(r"\$\d+", text))      # ['$100', '$80'] — actual matches
+print(re.findall(r"(?<=\$)\d+", text)) # ['100', '80'] — only digits after $
+
+# Split with capture groups
+data = "apple,banana,cherry"
+print(re.split(r",", data))  # ['apple', 'banana', 'cherry']
+
+# Find all with capture groups — returns list of tuples
+text = "ab cd ef"
+print(re.findall(r"(\w)(\w)", text))  # [('a', 'b'), ('c', 'd'), ('e', 'f')]
+```
+
+## Common Patterns
+- **Email validation**: `^[\w.+-]+@[\w.-]+\.[a-z]{2,}$` — anchored, strict.
+- **Phone number extraction**: `\b\d{3}[-.]?\d{3}[-.]?\d{4}\b` — flexible separator.
+- **Password validation**: `(?=.*[A-Z])(?=.*\d).{8,}` — lookahead for requirements.
+
+## Edge Cases
+- **Catastrophic backtracking**: `(a+)+b` on `"aaa...a"` can hang — the engine explores exponential paths.
+- **Raw strings**: Always use raw strings `r"\d+"` for regex patterns — `"\d+"` requires `\\d+`.
+- **ASCII vs Unicode**: Default `re` matches Unicode by default in Python 3.
+
+## Reflection Prompts
+- What is catastrophic backtracking and what class of regex patterns causes it?
+- What is the difference between `re.search` and `re.match`? When does each apply?
+- How do lookaround assertions (lookahead/lookbehind) differ from regular capturing groups in their effect?
+---
+*Layer 2 established: compiled patterns, capture groups, greedy vs non-greedy, lookahead/lookbehind.*

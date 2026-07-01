@@ -1,0 +1,59 @@
+# Layer 1 — csv-and-json
+
+## Concept Framing
+CSV (Comma-Separated Values) and JSON (JavaScript Object Notation) are the two dominant formats for serialising structured data as text. CSV represents flat tabular data — rows and columns — while JSON represents hierarchical data — nested objects and arrays. Both are human-readable, language-independent formats for exchanging data between programs.
+
+## Concrete Familiar Analogies
+- **A table vs a tree**: CSV is a flat table — each row is independent. JSON is a tree — objects can contain other objects, creating hierarchy.
+- **A ledger vs a family tree**: A ledger (CSV) lists accounts in rows, one after another. A family tree (JSON) shows parent-child relationships nested within each node.
+- **A spreadsheet export vs an API response**: When you export from Excel, you often get CSV. When you query a web API, you typically get JSON.
+
+## Key Vocabulary
+- **csv module**: Python's built-in module for reading and writing CSV files.
+- **json module**: Python's built-in module for encoding (dumps) and decoding (loads) JSON data.
+- **Delimiter**: The character that separates fields in a CSV — comma by default, but often tab or semicolon.
+- **Serialisation**: Converting a Python data structure into a text format for storage or transmission.
+- **Deserialisation**: Converting a text format back into a Python data structure.
+
+## Engagement Prompt
+Create a CSV file manually (in a text editor) with three columns: name, age, city. Now write Python code to read it with the csv module. What happens if one of the fields contains a comma — like "San Francisco, CA"? Now try the same with a JSON file: what nesting structures does JSON support that CSV cannot represent?
+
+## Brief Worked Example
+
+```python
+import csv
+import json
+
+# Writing CSV
+with open("people.csv", "w", newline="") as f:
+    writer = csv.DictWriter(f, fieldnames=["name", "age", "city"])
+    writer.writeheader()
+    writer.writerow({"name": "Alice", "age": "30", "city": "New York"})
+    writer.writerow({"name": "Bob", "age": "25", "city": "London"})
+
+# Reading CSV
+with open("people.csv", "r") as f:
+    reader = csv.DictReader(f)
+    for row in reader:
+        print(row)
+    # {'name': 'Alice', 'age': '30', 'city': 'New York'}
+    # {'name': 'Bob', 'age': '25', 'city': 'London'}
+
+# Writing JSON
+data = {
+    "people": [
+        {"name": "Alice", "age": 30, "tags": ["engineer", "traveler"]},
+        {"name": "Bob", "age": 25, "active": True}
+    ]
+}
+with open("data.json", "w") as f:
+    json.dump(data, f, indent=2)
+
+# Reading JSON
+with open("data.json", "r") as f:
+    loaded = json.load(f)
+print(loaded["people"][0]["tags"])  # ['engineer', 'traveler']
+```
+
+---
+*Layer 1 established: CSV read/write with csv module, JSON serialisation with json module.*

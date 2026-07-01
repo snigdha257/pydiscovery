@@ -1,0 +1,40 @@
+{
+  "moduleId": "numpy-essentials",
+  "tier": 2,
+  "title": "NumPy Essentials: Vectorised Computation",
+  "philosophyAnchor": {
+    "thinker": "Georg Cantor",
+    "work": "Contributions to the Theory of Transfinite Numbers",
+    "year": 1895,
+    "connection": "Cantor's set theory showed that collections of objects could be treated as unified mathematical objects in their own right — sets as first-class entities with their own properties. NumPy extends this to numerical computation: treating whole arrays as single mathematical objects on which operations can be performed en masse, rather than element by element.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [
+    2,
+    3,
+    4
+  ],
+  "vygotskyZone": {
+    "min": 1,
+    "max": 3
+  },
+  "prerequisiteModules": [
+    "lists-and-tuples"
+  ],
+  "estimatedDurationMinutes": {
+    "layer1": 35,
+    "layer2": 55,
+    "layer3": 80
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "NumPy arrays as vector registers — SIMD (single instruction, multiple data) parallel computation before SIMD hardware was widespread.",
+    "feynman": "Vector calculus in physics: treating force fields as complete objects, not summing over individual particle interactions.",
+    "darwin": "Speciation as vectorisation: populations as units of evolution rather than individual organisms."
+  },
+  "socraticQuestions": [
+    "What is the performance difference between a Python list and a NumPy array, and what underlying mechanism explains it?",
+    "How does broadcasting enable operations between arrays of different shapes — what rules govern which dimensions can be expanded?",
+    "Why is NumPy's universal function (ufunc) system more efficient than element-wise Python loops?"
+  ]
+}

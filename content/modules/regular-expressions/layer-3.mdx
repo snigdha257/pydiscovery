@@ -1,0 +1,280 @@
+# Layer 3 — regular-expressions
+
+## Philosophical / Historical Connection
+
+Shannon's *Mathematical Theory of Communication* (1948) formalised communication as the transmission of symbols over a channel. What made the theory powerful was its identification of *patterns* as the key structural feature of language: redundancy in patterns enables compression; regular patterns enable error detection; pattern violation signals noise. Regular expressions are the practical implementation of this theory — a formal language for describing the patterns that structure text, built directly on the mathematical concept of *regular grammars*.
+
+Shannon proved that regular languages are the simplest class in the Chomsky hierarchy — languages that can be recognised by a finite state machine. This is both their strength and their limitation: regex can recognise patterns that depend only on a bounded amount of context. For patterns that require unbounded memory (matching balanced parentheses, for instance), you need a context-free grammar — not a regular expression.
+
+## Real-World Applications
+
+Regex is a precision tool that rewards careful study:
+
+```python
+import re
+from typing import Optional, NamedTuple
+
+# Named capture groups — making regex results readable
+class LogEntry(NamedTuple):
+    timestamp: str
+    level: str
+    message: str
+
+LOG_PATTERN = re.compile(
+    r'(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})'
+    r'\s+'
+    r'(?P<level>DEBUG|INFO|WARNING|ERROR|CRITICAL)'
+    r'\s+'
+    r'(?P<message>.+)',
+    re.IGNORECASE
+)
+
+def parse_log_line(line: str) -> Optional[LogEntry]:
+    match = LOG_PATTERN.match(line)
+    if match:
+        return LogEntry(**match.groupdict())
+    return None
+
+# Parse multiple log lines
+log_lines = [
+    "2024-01-01 12:00:00 INFO User alice logged in",
+    "2024-01-01 12:00:05 ERROR Payment processing failed for order 12345",
+    "2024-01-01 12:00:10 DEBUG Cache hit for key user_alice_session",
+]
+
+for line in log_lines:
+    entry = parse_log_line(line)
+    if entry:
+        print(f"[{entry.level:8s}] {entry.message}")
+
+# Greedy vs non-greedy (lazy) matching — critical for performance
+def demonstrate_greedy_vs_lazy():
+    html = "<div class='title'>Hello</div><div class='body'>World</div>"
+    
+    # Greedy — matches as much as possible
+    greedy = re.findall(r'<div.*>(.+)</div>', html)
+    print(f"Greedy: {greedy}")  # ['Hello</div><div class=\'title\'>World'] — wrong!
+    
+    # Non-greedy — matches as little as possible
+    non_greedy = re.findall(r'<div.*?>(.+?)</div>', html)
+    print(f"Non-greedy: {non_greedy}")  # ['Hello', 'World'] — correct!
+    
+    # Better: use character class instead of .* when possible
+    safe = re.findall(r'<div[^>]*>(.+?)</div>', html)
+    print(f"Safe: {safe}")  # ['Hello', 'World'] — also correct, more efficient
+
+# Lookahead and lookbehind — assertions without consuming
+def demonstrate_lookaround():
+    # Password validation: must contain digit, uppercase, lowercase, special
+    password = "Str0ng!Pass"
+    
+    has_digit = bool(re.search(r'\d', password))
+    has_upper = bool(re.search(r'[A-Z]', password))
+    has_lower = bool(re.search(r'[a-z]', password))
+    has_special = bool(re.search(r'[!@#$%^&*(),.?":{}|<>]', password))
+    
+    # Positive lookahead — check ahead without consuming
+    pattern = (
+        r'^'                                    # Start
+        r'(?=.*\d)'                             # Must have digit somewhere
+        r'(?=.*[A-Z])'                          # Must have uppercase somewhere
+        r'(?=.*[a-z])'                          # Must have lowercase somewhere
+        r'[A-Za-z\d!@#$%^&*(),.?":{}|<>]{8,}$' # Only valid chars, min 8
+    )
+    is_valid = bool(re.fullmatch(pattern, password))
+    print(f"Password valid: {is_valid}")
+
+# Compiled regex for performance — compile once, use many times
+class Tokenizer:
+    """Tokenizer using compiled regex — efficient for large volumes of text."""
+    
+    PATTERNS = [
+        ('NUMBER',   r'\d+\.?\d*'),
+        ('STRING',   r'"[^"]*"|\'[^\']*\''),
+        ('IDENT',    r'[A-Za-z_][A-Za-z0-9_]*'),
+        ('OPERATOR', r'[+\-*/<>=!]+'),
+        ('SKIP',     r'\s+'),
+        ('ERROR',    r'.'),  # Catch-all for unknown characters
+    ]
+    
+    def __init__(self):
+        # Compile all patterns — single compilation, many uses
+        self._regex = re.compile('|'.join(
+            f'(?P<{name}>{pattern})' for name, pattern in self.PATTERNS
+        ))
+    
+    def tokenize(self, text: str) -> list[tuple[str, str]]:
+        tokens = []
+        for match in self._regex.finditer(text):
+            kind = match.lastgroup
+            value = match.group()
+            if kind != 'SKIP':  # Skip whitespace
+                tokens.append((kind, value))
+        return tokens
+
+tok = Tokenizer()
+code = 'price = 19.99 + tax * 1.08'
+tokens = tok.tokenize(code)
+print(f"Tokens: {tokens}")
+# [('IDENT', 'price'), ('OPERATOR', '='), ('NUMBER', '19.99'), ('OPERATOR', '+'), ('IDENT', 'tax'), ('OPERATOR', '*'), ('NUMBER', '1.08')]
+
+# Substitution with callbacks — power of re.sub with callable replacement
+def normalize_whitespace(text: str) -> str:
+    """Normalize spaces around punctuation — re.sub with function replacement."""
+    def replacer(match):
+        # match.group(0) is the full match
+        inner = match.group(1)  # group(1) is the captured content
+        return f' {inner.strip()} ' if inner.strip() else ''
+    
+    return re.sub(r'(\s+)', replacer, text).strip()
+
+import html
+
+def sanitize_html(text: str) -> str:
+    """Sanitize HTML — keep only safe tags."""
+    ALLOWED_TAGS = {'p', 'b', 'i', 'em', 'strong', 'a', 'ul', 'ol', 'li'}
+    
+    def replace_tag(match):
+        tag = match.group(1).lower()
+        if tag in ALLOWED_TAGS:
+            return match.group(0)
+        return ''  # Remove disallowed tags and their content
+    
+    # Remove disallowed tags (non-greedy to remove as little as possible)
+    result = re.sub(r'</?([a-z]+)[^>]*>', replace_tag, text)
+    # Escape remaining text
+    result = re.sub(r'>([^<]+)<', lambda m: f'>{html.escape(m.group(1))}<', result)
+    return result
+```
+
+The greedy vs lazy matching distinction is one of the most important performance considerations in regex. A greedy quantifier (`.*`) tries to match as much as possible before backtracking; a lazy quantifier (`.*?`) matches as little as possible before backtracking. For well-structured text with many potential matches, the difference can be dramatic.
+
+## Why It Matters
+
+Shannon's regular grammars are not just a mathematical classification — they describe the structure of *every* programming language's lexical syntax. When you write a regex to extract email addresses, you are using the same formal machinery that a compiler's lexer uses to identify tokens. The difference is only in complexity and scale.
+
+The limitation is equally important: regex cannot parse HTML reliably because HTML is not a regular language. You need a context-free grammar or parser for that. Knowing when regex is insufficient is as important as knowing how to use it well.
+
+## Advanced Patterns
+
+```python
+import re
+from typing import Callable, Match
+
+# Regex flags and their effects
+def demonstrate_flags():
+    text = "Hello\nWorld"
+    
+    # MULTILINE — ^ and $ match line boundaries, not just string boundaries
+    multiline = re.findall(r'^\w+', text, re.MULTILINE)
+    print(f"Multiline: {multiline}")  # ['Hello', 'World']
+    
+    # DOTALL — . matches newline too (normally it doesn't)
+    dotall = re.findall(r'hello.*world', "hello\nworld", re.DOTALL)
+    print(f"Dotall: {dotall}")  # ['hello\nworld']
+    
+    # VERBOSE — allow whitespace and comments in pattern
+    pattern = re.compile(r'''
+        \d{3}   # Area code
+        [-.]    # Separator
+        \d{3}   # Exchange
+        [-.]    # Separator
+        \d{4}   # Last 4
+    ''', re.VERBOSE)
+    
+    # Case-insensitive matching
+    case_insensitive = re.findall(r'hello', "HELLO hello HeLLo", re.IGNORECASE)
+    print(f"Case insensitive: {case_insensitive}")
+
+# Backreferences — match something that appeared earlier
+def demonstrate_backreferences():
+    # Match repeated words
+    text = "the the cat sat on on the mat"
+    repeated = re.findall(r'\b(\w+)\s+\1\b', text)  # \1 is backreference to group 1
+    print(f"Repeated words: {repeated}")  # ['the', 'on']
+    
+    # Match quoted strings (single or double)
+    quoted = re.findall(r'([\'"])(.*?)\1', "'hello' and \"world\"")
+    print(f"Quoted strings: {quoted}")  # [("'", 'hello'), ('"', 'world')]
+    
+    # Match HTML tags (opening and closing)
+    html = "<p>Hello</p><span>World</span>"
+    tags = re.findall(r'<(\w+)>.*?</\1>', html)  # \1 matches the captured tag name
+    print(f"Matched tags: {tags}")  # ['p', 'span']
+
+# Word boundaries and Unicode considerations
+def unicode_word_boundaries():
+    import re
+    
+    # \b for word boundary — works for ASCII letters
+    # For Unicode word detection, Python 3's \w already includes Unicode
+    text = "café résumé"
+    
+    words = re.findall(r'\b\w+\b', text)
+    print(f"Words with \b: {words}")  # Works for accented chars in Python 3
+    
+    # Unicode categories — match by Unicode character class
+    # \p{L} — any Unicode letter (requires regex module like 'regex' package)
+    # In stdlib re, use Unicode ranges:
+    
+    # Match Cyrillic letters
+    cyrillic = re.findall(r'[\u0400-\u04FF]+', "Привет мир Hello")
+    print(f"Cyrillic words: {cyrillic}")  # ['Привет', 'мир']
+
+# Performance: precompile and use findall with groups
+def regex_performance():
+    import time
+    
+    text = "word " * 10000 + "target"
+    
+    # Uncompiled — recompiled on every call
+    t0 = time.perf_counter()
+    for _ in range(100):
+        re.findall(r'word \d+', text)  # Won't match, but tests overhead
+    t1 = time.perf_counter()
+    
+    # Compiled — compiled once
+    compiled = re.compile(r'word \d+')
+    t2 = time.perf_counter()
+    for _ in range(100):
+        compiled.findall(text)
+    t3 = time.perf_counter()
+    
+    print(f"Uncompiled: {t1-t0:.3f}s, Compiled: {t3-t2:.3f}s")
+    # Compiled is typically 5-10x faster for repeated use
+
+# Practical: extracting structured data with named groups
+DATA = """
+Name: John Smith
+Email: john@smith.com
+Phone: 555-123-4567
+Name: Jane Doe
+Email: jane@doe.com
+Phone: 555-987-6543
+"""
+
+def parse_contacts(text: str) -> list[dict]:
+    pattern = re.compile(
+        r'Name:\s*(?P<name>[^\n]+)\n'
+        r'Email:\s*(?P<email>[^\n]+)\n'
+        r'Phone:\s*(?P<phone>[\d-]+)',
+        re.MULTILINE
+    )
+    return [m.groupdict() for m in pattern.finditer(text)]
+
+contacts = parse_contacts(DATA)
+print(f"Parsed {len(contacts)} contacts:")
+for c in contacts:
+    print(f"  {c['name']}: {c['email']}")
+```
+
+The `re.VERBOSE` flag is underused. It allows you to write regex patterns with whitespace and comments, making complex patterns readable and maintainable. A pattern that fits on one cryptic line can be expanded into a clearly documented specification.
+
+## Reflection Prompts
+
+- Shannon's regular grammars are the simplest class in the Chomsky hierarchy. What does this imply about regex's expressiveness? What kinds of patterns *cannot* be expressed as regular expressions? (Hint: think about counting — matching n occurrences of something requires memory that a finite state machine doesn't have.)
+- Regex is often used for HTML parsing, even though HTML is not regular. What specific failures occur? What does this tell us about the relationship between a tool's mathematical foundation and its practical range of application?
+- Greedy quantifiers backtrack; non-greedy quantifiers also backtrack. The performance difference comes from *how much* has to be backtracked. Under what conditions does greedy matching cause catastrophic backtracking, and how do you avoid it?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

@@ -1,0 +1,40 @@
+{
+  "moduleId": "functions-and-scope",
+  "tier": 0,
+  "title": "Functions and Scope — Building Reusable Units of Thought",
+  "philosophyAnchor": {
+    "thinker": "Jerome Bruner",
+    "work": "Toward a Theory of Instruction",
+    "year": 1966,
+    "connection": "Bruner's spiral curriculum builds complexity in digestible turns — functions are the first spiral rung where learners compose their own meaning.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [
+    1,
+    2,
+    3
+  ],
+  "vygotskyZone": {
+    "min": 0,
+    "max": 1
+  },
+  "prerequisiteModules": [
+    "python-basics"
+  ],
+  "estimatedDurationMinutes": {
+    "layer1": 25,
+    "layer2": 40,
+    "layer3": 60
+  },
+  "spacedReviewTriggerDays": 10,
+  "themeVariants": {
+    "turing": "Functions as state machines with input-output behaviour",
+    "feynman": "Breaking complex explanations into simpler sub-explanations",
+    "darwin": "Specialisation and adaptation of functions over time"
+  },
+  "socraticQuestions": [
+    "What is the difference between defining a function and calling it?",
+    "Why does a variable defined inside a function not exist outside it?",
+    "What happens when two functions have variables named the same way?"
+  ]
+}

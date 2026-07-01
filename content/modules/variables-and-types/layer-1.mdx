@@ -1,0 +1,96 @@
+# Layer 1 — variables-and-types
+
+## What Is a Variable?
+
+A variable in Python is not a container. It is a **label** — a name that you attach to an object in memory. When you write:
+
+```python
+x = 42
+```
+
+You are creating an object of type `int` with value `42`, and then attaching the name `x` to it. The name `x` *points to* the object. The object *is* the value.
+
+This matters because the same object can have multiple names:
+
+```python
+a = [1, 2, 3]
+b = a
+print(a is b)  # True — a and b point to the SAME object
+```
+
+Changing the object through one name affects what you see through the other:
+
+```python
+b.append(4)
+print(a)  # [1, 2, 3, 4] — a sees the change too
+```
+
+## Frege's Distinction
+
+Gottlob Frege, in "Über Sinn und Bedeutung" (1892), made a distinction that illuminates Python variables perfectly:
+
+- **Bedeutung** (reference): the actual object the name refers to — the `int` object `42` in memory
+- **Sinn** (sense): the *mode of presentation* — how you access it, the conceptual path
+
+In Python:
+- `x = 42` → the sense is `x`, the reference is the `int` object `42`
+- `y = 42` → the sense is `y`, but the reference is the *same* `int` object
+
+Python integers are **immutable** — once created, the object `42` can never change. This is why both `x` and `y` can refer to the same object without ambiguity.
+
+## Types as Object Properties
+
+Every object in Python has a type. The type is not a label on the variable — it is a property of the object:
+
+```python
+x = 42
+print(type(x))  # <class 'int'>
+
+x = "hello"
+print(type(x))  # <class 'str'>
+```
+
+The *type changed* because `x` was rebound to a different object, not because the original object changed.
+
+## The `id()` Function: Identity in Memory
+
+`id()` returns a unique integer for each object — its memory address (implementation-defined, not guaranteed to be actual address, but unique during the object's lifetime):
+
+```python
+x = 42
+y = 42
+print(id(x), id(y))  # Same or different depending on Python interning
+
+x = 1000
+y = 1000
+print(id(x), id(y))  # Different — large integers not interned
+```
+
+The fact that small integers *are* interned (cached for reuse) means `x is y` can be `True` for some values and `False` for others, even when `x == y` in both cases. This is an implementation optimisation with no semantic guarantees.
+
+## Mutable vs. Immutable
+
+Some types are mutable (lists, dicts, sets). Some are immutable (int, float, str, tuple):
+
+```python
+# Immutable — creates new object
+s = "hello"
+s uppercase = s.upper()  # Returns new string, s unchanged
+print(s)  # 'hello'
+
+# Mutable — modifies existing object
+lst = [1, 2, 3]
+lst.append(4)
+print(lst)  # [1, 2, 3, 4]
+```
+
+This distinction is fundamental to reasoning about Python programs.
+
+## Reflection Prompts
+
+- Draw a diagram showing what happens when you execute `a = [1,2]` then `b = a` then `a.append(3)`. What do `a` and `b` look like?
+- What would break if integers were mutable in Python?
+
+---
+
+*Layer 1 established: variables as name bindings, Frege's sense/reference distinction, type as object property, mutability.*

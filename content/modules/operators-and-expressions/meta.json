@@ -1,0 +1,31 @@
+{
+  "moduleId": "operators-and-expressions",
+  "tier": 1,
+  "title": "Operators and Expressions: The Algebra of Computation",
+  "philosophyAnchor": {
+    "thinker": "George Boole",
+    "work": "An Investigation of the Laws of Thought",
+    "year": 1854,
+    "connection": "Boole's landmark work showed that logical operations could be treated algebraically — that AND, OR, and NOT were not just philosophical concepts but mathematical operators. Python's operators are the digital manifestation of this insight: computation reduced to symbolic manipulation.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [1, 2, 3],
+  "vygotskyZone": { "min": 1, "max": 3 },
+  "prerequisiteModules": ["python-basics"],
+  "estimatedDurationMinutes": {
+    "layer1": 25,
+    "layer2": 40,
+    "layer3": 55
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Operators as the primitive instructions of a Turing machine — the irreducible operations from which all algorithms are composed.",
+    "feynman": "The elegance of knowing that '3 + 5' and '8 * 1' are the same answer through completely different operations — a physicist's joy in redundant paths.",
+    "darwin": "Operators as the genetic code of computation — simple building blocks whose combinations produce unlimited diversity."
+  },
+  "socraticQuestions": [
+    "Why does Python evaluate '3 + 5 * 2' as 13 and not 16? What rule governs the order?",
+    "What happens when you chain comparison operators like '3 < 5 < 7'? Is this one test or two?",
+    "How does short-circuit evaluation make 'x and y' fundamentally different from 'x & y'?"
+  ]
+}

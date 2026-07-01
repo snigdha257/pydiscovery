@@ -1,0 +1,91 @@
+# Layer 2 — descriptor-protocol
+
+## How It Actually Works
+The descriptor protocol governs attribute access via a precise lookup chain: data descriptors (with `__set__` or `__delete__`) are checked before instance `__dict__`, then instance `__dict__`, then non-data descriptors (with only `__get__`) in the class's MRO. This order is why a property (a data descriptor) always wins over a plain instance attribute, but a function in the class (non-data descriptor) can be shadowed by a same-named instance attribute.
+
+The `__set_name__` hook (Python 3.6+) is called automatically when a descriptor is assigned to a class attribute, receiving the class and attribute name — useful for field registration.
+
+## Code Examples with Output
+
+```python
+# Data descriptor — validates on assignment
+class Between:
+    def __init__(self, min_val, max_val):
+        self.min_val = min_val
+        self.max_val = max_val
+    
+    def __set__(self, instance, value):
+        if not (self.min_val <= value <= self.max_val):
+            raise ValueError(f"Must be between {self.min_val} and {self.max_val}")
+        instance.__dict__[self._attr_name] = value
+    
+    def __get__(self, instance, owner):
+        if instance is None:
+            return self
+        return instance.__dict__.get(self._attr_name)
+    
+    def __set_name__(self, owner, name):
+        self._attr_name = f"_{name}"
+        self._attr_name = f"_{name}"
+
+class Temperature:
+    celsius = Between(-273.15, 1000)
+
+t = Temperature()
+t.celsius = 25      # OK
+# t.celsius = -500  # ValueError: Must be between -273.15 and 1000
+
+# Non-data descriptor — method binding
+def func_wrapper(self, func):
+    def wrapper(*args, **kwargs):
+        print(f"Calling {func.__name__}")
+        return func(self, *args, **kwargs)
+    return wrapper
+
+# How property() works — a data descriptor
+class property:
+    def __init__(self, fget, fset=None, fdel=None, doc=None):
+        self.fget = fget
+        self.fset = fset
+        self.fdel = fdel
+    
+    def __get__(self, instance, owner):
+        if instance is None:
+            return self
+        return self.fget(instance)
+    
+    def __set__(self, instance, value):
+        if self.fset is None:
+            raise AttributeError("read-only")
+        self.fset(instance, value)
+
+# __get__ with None instance — accessing from the class itself
+class Circle:
+    def __init__(self, radius):
+        self.radius = radius
+    
+    @property
+    def area(self):
+        return 3.14159 * self.radius ** 2
+
+print(Circle.area)  # <property object at ...> — accessed from class
+c = Circle(1)
+print(c.area)       # 3.14159 — accessed from instance
+```
+
+## Common Patterns
+- **ORM field descriptors**: Map Python attribute access to database column access.
+- **Lazy attributes**: Compute on first access, cache result in instance `__dict__`.
+- **Validated attributes**: Enforce type or range constraints on assignment.
+
+## Edge Cases
+- **Data descriptor vs instance dict**: A data descriptor's `__get__` always runs; an instance dict entry only runs if no descriptor matches.
+- **Slots and descriptors**: `__slots__` changes the instance storage model, affecting descriptor interaction.
+- **Multiple descriptors on same attribute**: Only one descriptor per attribute — stacking is done at the class level.
+
+## Reflection Prompts
+- If a class has a data descriptor on attribute `x` and you set `instance.x = 5` — what exactly happens?
+- Why does `staticmethod` and `classmethod` need the descriptor protocol? What would break without it?
+- What is the lookup priority order for attribute access, and why is it designed this way?
+---
+*Layer 2 established: data vs non-data descriptors, lookup priority, __set_name__, property internals.*

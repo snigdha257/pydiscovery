@@ -1,0 +1,99 @@
+# Layer 3 — data-classes
+
+## Philosophical / Historical Connection
+
+George Boole's *An Investigation of the Laws of Thought* (1854) set out to reduce reasoning itself to formal algebraic operations — to make the slippery process of thought rigorous and mechanical. His insight was that *types of things* matter: distinguishing between a proposition that is true versus a number that is three, and defining the operations each admits, is not bureaucratic overhead — it is the architecture of reasoning.
+
+Python's data classes carry this project forward. Where Boole formalised the types of logical objects, `@dataclass` formalises the types of application objects. When you write `@dataclass` above a class, you are algebraically declaring what your data type *is* — its fields, their types, and their defaults — and Python mechanically generates `__init__`, `__repr__`, `__eq__`, and more. The boilerplate that would otherwise consume pages collapses to a decorator.
+
+## Real-World Applications
+
+Data classes are the backbone of domain models in production Python codebases. A financial trading system might define `Order`, `Position`, and `Fill` as dataclasses — each a structured record with clear fields and type annotations that both human readers and static analysers can verify:
+
+```python
+from dataclasses import dataclass, field
+from datetime import datetime
+from decimal import Decimal
+from enum import Enum
+from typing import Optional
+
+class Side(Enum):
+    BUY = "buy"
+    SELL = "sell"
+
+@dataclass(frozen=True, order=True)
+class Order:
+    order_id: str
+    symbol: str
+    side: Side
+    quantity: int
+    price: Decimal
+    timestamp: datetime = field(compare=False)
+    filled_quantity: int = 0
+    average_fill_price: Optional[Decimal] = None
+
+    @property
+    def is_fully_filled(self) -> bool:
+        return self.filled_quantity >= self.quantity
+
+    @property
+    def notional_value(self) -> Decimal:
+        return self.price * Decimal(self.quantity)
+```
+
+`frozen=True` makes instances immutable — critical in concurrent or multi-threaded code where accidental mutation is a source of subtle bugs. `order=True` generates `__lt__`, `__le__`, `__gt__`, and `__ge__`, enabling dataclass instances to be sorted, placed in `sortedcontainers.SortedList`, or used as dictionary keys.
+
+## Why It Matters
+
+Boole's great insight was that formalism and usability are not opposed. A formal system need not be opaque; the more precisely you describe something, the more powerfully you can reason about it. Data classes embody this tension: they look like simple structs, but they generate rich behaviour automatically.
+
+The practical consequence is that data classes shift your cognitive load. Instead of maintaining a mental checklist of "have I updated `__repr__` after adding `average_fill_price`?", you declare intent and let the machinery flow from it. This is the same move Boole made: instead of manually verifying each step of a logical derivation, use algebra and trust the operations.
+
+## Advanced Patterns
+
+**Slots:** Combine `@dataclass` with `__slots__` for memory-efficient instances:
+
+```python
+@dataclass(slots=True)
+class CompactOrder:
+    order_id: str
+    symbol: str
+    quantity: int
+    price: Decimal
+```
+
+`slots=True` (Python 3.10+) eliminates the per-instance `__dict__`, reducing memory footprint by ~40% for large populations of small objects.
+
+**Post-init validation:** Use `__post_init__` to validate invariants after the auto-generated `__init__` runs:
+
+```python
+@dataclass
+class Portfolio:
+    positions: dict[str, int] = field(default_factory=dict)
+    cash: Decimal = field(default=Decimal("0.00"))
+
+    def __post_init__(self) -> None:
+        if self.cash < 0:
+            raise ValueError(f"Cash cannot be negative: {self.cash}")
+        if any(q <= 0 for q in self.positions.values()):
+            raise ValueError("All position quantities must be positive")
+```
+
+**Factory patterns via `default_factory`:** For mutable defaults, always use `default_factory`:
+
+```python
+@dataclass
+class Experiment:
+    name: str
+    observations: list[float] = field(default_factory=list)
+    metadata: dict[str, str] = field(default_factory=dict)
+```
+
+## Reflection Prompts
+
+- Boole wanted to reduce reasoning to algebra. What would it mean to "reduce your data model to algebra"? When is formality a burden and when is it a liberation?
+- If `frozen=True` prevents mutation, what happens when you genuinely need to represent state change — do you create a new instance or reach for a mutable object? What are the tradeoffs?
+- Aristotle said "to know a thing is to know what kind of thing it is." How does adding type annotations to dataclass fields extend Boole's project beyond mere structure into meaning?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

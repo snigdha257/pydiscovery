@@ -1,0 +1,287 @@
+# Layer 3 — operators-and-expressions
+
+## Philosophical / Historical Connection
+
+Boole's *Investigation of the Laws of Thought* (1854) reduced logical reasoning to algebraic operations. `AND`, `OR`, and `NOT` became `*`, `+`, and `1 - x` — operators on variables that could only take the values 0 and 1. The revolutionary claim was that human reasoning could be *mechanised* through symbolic manipulation. Python's operators are the direct digital descendants of Boole's algebraic operators, and they carry the same philosophical weight: every expression is a Boolean computation, and the computer executes it with perfect, mechanical fidelity.
+
+What Boole could not have foreseen is that his algebraic system would become the foundation for an entire branch of electrical engineering. Boolean algebra underlies all digital circuits — the `AND`, `OR`, and `NOT` gates that process every bit in every computer on Earth. Python's operators are not metaphors for computation; they are computation itself.
+
+## Real-World Applications
+
+Operator overloading and custom expressions enable domain-specific languages within Python:
+
+```python
+from typing import Self
+from dataclasses import dataclass
+import operator as op
+
+# Operator overloading — defining what operators mean for your types
+@dataclass(frozen=True)
+class Vector:
+    x: float
+    y: float
+    
+    def __add__(self, other: "Vector") -> "Vector":
+        """Vector addition."""
+        return Vector(self.x + other.x, self.y + other.y)
+    
+    def __sub__(self, other: "Vector") -> "Vector":
+        """Vector subtraction."""
+        return Vector(self.x - other.x, self.y - other.y)
+    
+    def __mul__(self, scalar: float) -> "Vector":
+        """Scalar multiplication."""
+        return Vector(self.x * scalar, self.y * scalar)
+    
+    def __rmul__(self, scalar: float) -> "Vector":
+        """Right multiplication — enables scalar * vector."""
+        return self.__mul__(scalar)
+    
+    def __neg__(self) -> "Vector":
+        return Vector(-self.x, -self.y)
+    
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Vector):
+            return NotImplemented
+        return self.x == other.x and self.y == other.y
+    
+    def __abs__(self) -> float:
+        """Magnitude."""
+        return (self.x**2 + self.y**2) ** 0.5
+    
+    def __repr__(self):
+        return f"Vector({self.x}, {self.y})"
+
+v1 = Vector(3, 4)
+v2 = Vector(1, 2)
+print(f"v1 + v2 = {v1 + v2}")    # Vector(4, 6)
+print(f"v1 * 2 = {v1 * 2}")      # Vector(6, 8)
+print(f"2 * v1 = {2 * v1}")      # Vector(6, 8) via __rmul__
+print(f"|v1| = {abs(v1)}")        # 5.0
+
+# Chained comparison operators — a Python special case
+# 3 < 5 < 7 is parsed as (3 < 5) and (5 < 7)
+# This means side effects in comparisons can be surprising!
+def dangerous_compare():
+    i = 0
+    # (i := i + 1) increments i, then returns 1
+    # So 0 < 1 and 1 < 2 both evaluate True
+    result = 0 < (i := i + 1) < 2
+    print(f"i={i}, result={result}")  # i=1, result=True
+
+# Boolean short-circuit evaluation — "and" and "or" return the short-circuit value
+def demonstrate_short_circuit():
+    # "and" returns first falsy value, or the last value
+    print("and chain:", "a" and "b" and "c")   # 'c' — all truthy
+    print("and chain:", "a" and 0 and "c")     # 0 — first falsy
+    print("and chain:", "" and "b" and "c")    # '' — first falsy
+    
+    # "or" returns first truthy value, or the last value
+    print("or chain:", "" or "b" or "c")       # 'b' — first truthy
+    print("or chain:", "" or 0 or "c")         # 'c' — all falsy
+    print("or chain:", "" or None or [] or 0)  # 0 — last value
+
+# Custom container with index and slice operations
+class Grid:
+    """2D grid with subscript access."""
+    
+    def __init__(self, width: int, height: int, default=None):
+        self.width = width
+        self.height = height
+        self._data = [[default] * width for _ in range(height)]
+    
+    def __getitem__(self, key):
+        row, col = key
+        return self._data[row][col]
+    
+    def __setitem__(self, key, value):
+        row, col = key
+        self._data[row][col] = value
+    
+    def __repr__(self):
+        return "\n".join(str(row) for row in self._data)
+
+grid = Grid(3, 3)
+grid[0, 0] = "X"
+grid[1, 1] = "O"
+grid[2, 2] = "X"
+print(grid)
+# ['X', None, None]
+# [None, 'O', None]
+# [None, None, 'X']
+
+# Bitwise operators — operating on individual bits
+def bitwise_demo():
+    # AND — mask bits you want to keep
+    flags = 0b11110000
+    mask = 0b10101010
+    print(f"{flags:08b} & {mask:08b} = {flags & mask:08b}")  # 10100000
+    
+    # OR — set bits
+    a = 0b00110000
+    b = 0b01010101
+    print(f"{a:08b} | {b:08b} = {a | b:08b}")  # 01110101
+    
+    # XOR — toggle bits, or check which bits differ
+    original = 0b11110000
+    modified = 0b10101010
+    diff = original ^ modified
+    print(f"XOR to find differing bits: {diff:08b}")  # 01011010
+    
+    # Bit shifting — multiply/divide by powers of 2
+    n = 5  # 0b00000101
+    print(f"5 << 1 = {5 << 1}")   # 10 (0b00001010) — multiply by 2
+    print(f"5 >> 1 = {5 >> 1}")   # 2  (0b00000010) — integer divide by 2
+    
+    # Flags as bitmask — compact boolean storage
+    READ = 1 << 0   # 0b001
+    WRITE = 1 << 1  # 0b010
+    EXECUTE = 1 << 2  # 0b100
+    
+    permissions = READ | WRITE  # 0b011 — can read and write
+    print(f"Has READ? {bool(permissions & READ)}")    # True
+    print(f"Has EXECUTE? {bool(permissions & EXECUTE)}")  # False
+
+# In-place operators
+a = [1, 2, 3]
+a += [4, 5]  # Calls __iadd__ — same as a.extend([4, 5])
+print(f"List after +=: {a}")
+
+b = (1, 2, 3)
+b += (4, 5)  # Tuple has no __iadd__, falls back to __add__ — creates new tuple
+print(f"Tuple after +=: {b}")  # (1, 2, 3, 4, 5) — new object!
+
+# Membership test — __contains__
+class Range:
+    def __init__(self, lo: int, hi: int):
+        self.lo = lo
+        self.hi = hi
+    
+    def __contains__(self, item) -> bool:
+        return self.lo <= item <= self.hi
+    
+    def __iter__(self):
+        return iter(range(self.lo, self.hi + 1))
+
+r = Range(10, 20)
+print(f"15 in range: {15 in r}")   # True (calls __contains__)
+print(f"5 in range: {5 in r}")     # False
+
+# Unary operators
+print(f"-Vector(3,4) = {-Vector(3, 4)}")  # Vector(-3, -4) via __neg__
+```
+
+The tuple's `+=` behavior reveals an important Python protocol: `__iadd__` (in-place add) is tried first; if it returns `NotImplemented`, Python falls back to `__add__`. For tuples, `__iadd__` doesn't exist, so `__add__` is used, which creates a new tuple. For lists, `__iadd__` exists and modifies in place. This is why `list += other` mutates while `tuple += other` creates a new object.
+
+## Why It Matters
+
+Boole's great insight was that logical operations and algebraic operations are the same thing — that the symbols can be manipulated without knowing what they represent. Python's operators carry this forward: `a + b` means whatever `+` means for `a`'s type, and the meaning is determined by the types, not by any external reference. This is both powerful and dangerous — operator overloading can make code more expressive, or it can create operators whose meaning bears no relation to their symbols.
+
+The key principle is the *Principle of Least Astonishment*: overloaded operators should behave like their conventional meanings. `Vector + Vector` should be vector addition, not dot product or concatenation. When you violate this, you make your code a puzzle for readers.
+
+## Advanced Patterns
+
+```python
+from typing import Callable, Any
+
+# Callable objects — objects that can be called like functions
+class Polynomial:
+    """A polynomial that can be evaluated by calling it."""
+    
+    def __init__(self, coefficients: list[float]):
+        # coefficients[i] is the coefficient of x^i
+        self.coeffs = coefficients
+    
+    def __call__(self, x: float) -> float:
+        """Evaluate the polynomial at x."""
+        result = 0.0
+        for i, coeff in enumerate(self.coeffs):
+            result += coeff * (x ** i)
+        return result
+    
+    def __add__(self, other: "Polynomial") -> "Polynomial":
+        """Add two polynomials."""
+        max_len = max(len(self.coeffs), len(other.coeffs))
+        new_coeffs = [
+            self.coeffs[i] + other.coeffs[i] if i < len(self.coeffs) and i < len(other.coeffs) else
+            self.coeffs[i] if i < len(self.coeffs) else other.coeffs[i]
+            for i in range(max_len)
+        ]
+        return Polynomial(new_coeffs)
+
+p = Polynomial([1, -2, 1])  # 1 - 2x + x^2
+print(f"p(0) = {p(0)}")  # 1
+print(f"p(1) = {p(1)}")  # 0
+print(f"p(2) = {p(2)}")  # 1
+
+# Rich comparison — defining all 6 comparison operators
+from functools import total_ordering
+
+@total_ordering
+class Version:
+    """A version number that supports all comparison operations."""
+    
+    def __init__(self, major: int, minor: int, patch: int = 0):
+        self.major = major
+        self.minor = minor
+        self.patch = patch
+    
+    def __eq__(self, other: object):
+        if not isinstance(other, Version):
+            return NotImplemented
+        return (self.major, self.minor, self.patch) == (other.major, other.minor, other.patch)
+    
+    def __lt__(self, other: "Version") -> bool:
+        if not isinstance(other, Version):
+            return NotImplemented
+        return (self.major, self.minor, self.patch) < (other.major, other.minor, other.patch)
+    
+    def __repr__(self):
+        return f"v{self.major}.{self.minor}.{self.patch}"
+
+v1 = Version(1, 2, 3)
+v2 = Version(1, 2, 4)
+print(f"v1 < v2: {v1 < v2}")  # True (patch comparison)
+print(f"v1 >= v2: {v1 >= v2}")  # False
+print(f"v1 <= v2: {v1 <= v2}")  # True
+
+# Matmul operator — @ for matrix multiplication
+class Matrix:
+    """2x2 matrix with matrix multiplication support."""
+    
+    def __init__(self, data: list[list[float]]):
+        self.data = data
+        self.rows = len(data)
+        self.cols = len(data[0]) if data else 0
+    
+    def __matmul__(self, other: "Matrix") -> "Matrix":
+        """Matrix multiplication A @ B."""
+        if self.cols != other.rows:
+            raise ValueError(f"Cannot multiply {self.cols}x{self.rows} with {other.rows}x{other.cols}")
+        
+        result = [[sum(self.data[i][k] * other.data[k][j] 
+                       for k in range(self.cols))
+                   for j in range(other.cols)]
+                  for i in range(self.rows)]
+        return Matrix(result)
+    
+    def __repr__(self):
+        return "\n".join(str(row) for row in self.data)
+
+A = Matrix([[1, 2], [3, 4]])
+B = Matrix([[5, 6], [7, 8]])
+C = A @ B
+print(f"A @ B = {C.data}")
+# [[1*5+2*7, 1*6+2*8], [3*5+4*7, 3*6+4*8]] = [[19, 22], [43, 50]]
+```
+
+`@total_ordering` is a class decorator that fills in all rich comparison operators (`__le__`, `__gt__`, `__ge__`) from just `__eq__` and `__lt__`. This dramatically reduces boilerplate when you only care about the fundamental comparison ordering.
+
+## Reflection Prompts
+
+- Boole showed that AND, OR, and NOT are algebraic operators with formal properties. But `+` and `*` are also overloaded in Python — they do different things for numbers, strings, lists, and custom objects. Is operator overloading a help or a hindrance to understanding? When does it confuse more than it clarifies?
+- Python's chained comparison `0 < x < 10` is parsed as `(0 < x) and (x < 10)`. What happens when `x` has a custom `__lt__` with side effects? What does this tell us about the relationship between operator semantics and Python's evaluation model?
+- The `in` operator checks `__contains__`, which by default falls back to iteration. What are the efficiency implications of this fallback? When should you implement `__contains__` explicitly rather than relying on `__iter__`?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

@@ -1,0 +1,40 @@
+{
+    "moduleId":  "python-basics",
+    "tier":  0,
+    "title":  "Python Basics — Values, Types, and the REPL",
+    "philosophyAnchor":  {
+                             "thinker":  "John Dewey",
+                             "work":  "Logic: The Theory of Inquiry",
+                             "year":  1938,
+                             "connection":  "Learning Python begins with inquiry: experiment, observe, refine. Dewey\u0027s iterative inquiry cycle mirrors how novices discover the interpreter.",
+                             "layerIntroduced":  "layer1"
+                         },
+    "bloomLevels":  [
+                        0,
+                        1,
+                        2
+                    ],
+    "vygotskyZone":  {
+                         "min":  0,
+                         "max":  1
+                     },
+    "prerequisiteModules":  [
+
+                            ],
+    "estimatedDurationMinutes":  {
+                                     "layer1":  20,
+                                     "layer2":  30,
+                                     "layer3":  45
+                                 },
+    "spacedReviewTriggerDays":  7,
+    "themeVariants":  {
+                          "turing":  "Binary thinking and symbolic representation",
+                          "feynman":  "Explaining variables through everyday analogies",
+                          "darwin":  "Evolution of syntax through trial and error"
+                      },
+    "socraticQuestions":  [
+                              "What happens when you add a string and a number in Python? Why does that error occur?",
+                              "How does Python know the difference between the number 42 and the string \u002742\u0027?",
+                              "What would happen if Python had no types at all?"
+                          ]
+}

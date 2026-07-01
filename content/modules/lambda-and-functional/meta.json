@@ -1,0 +1,40 @@
+{
+  "moduleId": "lambda-and-functional",
+  "tier": 2,
+  "title": "Lambda and Functional Programming: Functions as First-Class Citizens",
+  "philosophyAnchor": {
+    "thinker": "Alonzo Church",
+    "work": "Lambda Calculus",
+    "year": 1936,
+    "connection": "Alonzo Church's lambda calculus showed that any computable function could be expressed through variable binding and function abstraction alone. Python's lambda keyword is a direct descendant of Church's notation: a way of creating anonymous function objects inline, without naming them, treating functions as values that can be passed and returned like any other data.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [
+    2,
+    3,
+    4
+  ],
+  "vygotskyZone": {
+    "min": 1,
+    "max": 3
+  },
+  "prerequisiteModules": [
+    "functions-and-scope"
+  ],
+  "estimatedDurationMinutes": {
+    "layer1": 25,
+    "layer2": 45,
+    "layer3": 70
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Lambda calculus as a parallel model to the Turing machine — Church and Turing proved these formally equivalent, two lenses on the same computational truth.",
+    "feynman": "A path integral in physics: summing over all possible function paths, treating the function itself as the quantity being integrated.",
+    "darwin": "Higher-order functions as meta-evolution: functions that modify other functions are like ecosystems modifying the fitness landscape itself."
+  },
+  "socraticQuestions": [
+    "What makes lambda functions fundamentally different from named functions, beyond just syntax?",
+    "How does map(), filter(), and reduce() embody the functional programming paradigm, and what are their limitations?",
+    "Why did Guido van Rossum originally resist adding lambda to Python, and why was it ultimately included?"
+  ]
+}

@@ -1,0 +1,148 @@
+# Layer 2 — pandas-advanced
+
+## How It Actually Works
+
+Layer 1 covered groupby, merge, pivot tables, and rolling windows. Layer 2 digs into performance-critical operations: understanding pandas' memory model, avoiding the `SettingWithCopyWarning`, writing performant aggregation pipelines, and using `pd.eval` / `df.eval` for query-style operations that offload computation to NumPy.
+
+**SettingWithCopyWarning**: This warning arises when you modify a slice of a DataFrame rather than a direct view. When you write `df[df.col > 5]["new_col"] = value`, the left-hand side is a copy (not a view) of `df`, so the assignment never reaches the original DataFrame. The correct approach is `df.loc[df.col > 5, "new_col"] = value` — `loc` preserves the view semantics.
+
+**pd.eval and df.eval**: These use a mini-language that pandas parses and compiles into efficient NumPy expressions. `df.eval("a + b > c")` avoids materialising intermediate Python objects and can be significantly faster for large DataFrames. The `numexpr` library (installed separately) accelerates this further.
+
+**groupby internals**: `groupby` splits the DataFrame into groups (a dict-like mapping of group key → group rows), applies a function to each group, and combines the results. The `as_index=False` parameter controls whether the group keys become the index of the result or remain as columns. Understanding the split-apply-combine model helps predict when groupby will be fast or slow.
+
+## Code Examples with Output
+
+```python
+import pandas as pd
+import numpy as np
+
+# --- Example 1: SettingWithCopyWarning: the right and wrong ways ---
+df = pd.DataFrame({"a": [1, 2, 3, 4, 5], "b": [10, 20, 30, 40, 50]})
+
+# WRONG — chained indexing creates a copy
+df[df.a > 3]["b"] = 999   # SettingWithCopyWarning — assignment has no effect
+
+# CORRECT — use loc for label-based assignment
+df.loc[df.a > 3, "b"] = 999
+print("After loc assignment:")
+print(df)
+#      a    b
+# 0    1   10
+# 1    2   20
+# 2    3   30
+# 3    4  999
+# 4    5  999
+
+# --- Example 2: pd.eval for fast columnar operations ---
+df = pd.DataFrame(np.random.randn(1_000_000, 5), columns=list("abcde"))
+
+# Traditional Python
+%timeit df["result"] = df["a"] + df["b"] * df["c"] - df["d"] / df["e"]
+# ~80ms on typical hardware
+
+# Using eval — avoids intermediate arrays
+%timeit df.eval("a + b * c - d / e", inplace=True)
+# ~25ms on typical hardware (numexpr makes it even faster)
+
+# --- Example 3: Multi-index operations and groupby with multiple agg functions ---
+idx = pd.MultiIndex.from_product([["A", "B"], ["2022", "2023"]], names=["Region", "Year"])
+df = pd.DataFrame({
+    "sales": [100, 110, 90, 105],
+    "profit": [20, 25, 18, 22],
+    "returns": [5, 3, 7, 2]
+}, index=idx)
+
+print(df)
+#                 sales  profit  returns
+# Region Year
+# A      2022      100      20        5
+#        2023      110      25        3
+# B      2022       90      18        7
+#        2023      105      22        2
+
+# Multi-level groupby with multiple aggregations
+result = df.groupby(level=["Region", "Year"]).agg(
+    total_sales=("sales", "sum"),
+    avg_profit=("profit", "mean"),
+    max_returns=("returns", "max")
+)
+print(result)
+
+# --- Example 4: Merge with validation and indicator ---
+left = pd.DataFrame({
+    "id": [1, 2, 3, 4],
+    "name": ["Alice", "Bob", "Carol", "Dave"]
+})
+right = pd.DataFrame({
+    "id": [2, 2, 5, 6],  # Note: id=2 appears twice (duplicate key)
+    "score": [85, 92, 78, 88]
+})
+
+# Validate: check for duplicate keys in 'right' before merge
+if right["id"].duplicated().any():
+    print("Warning: right has duplicate keys — merge will expand left rows")
+
+merged = pd.merge(left, right, on="id", how="left", indicator=True)
+print(merged)
+#     id   name  score     _merge
+# 0    1  Alice     NaN  left_only
+# 1    2    Bob    85.0  both
+# 2    2    Bob    92.0  both  (Bob duplicated for each right match)
+# 3    3  Carol     NaN  left_only
+# 4    4   Dave     NaN  left_only
+
+# --- Example 5: Rolling window with custom aggregator ---
+s = pd.Series(range(20), index=pd.date_range("2024-01-01", periods=20, freq="D"))
+s.iloc[5] = 100  # Outlier
+
+# Rolling mean is sensitive to outliers — use median for robustness
+print("Rolling mean (window=5):")
+print(s.rolling(window=5).mean().round(2))
+# The outlier at position 5 inflates the mean for positions 5-9
+
+print("Rolling median (window=5):")
+print(s.rolling(window=5).median().round(2))
+# Median is robust to the outlier
+```
+
+**Output (simplified):**
+```
+After loc assignment:
+      a    b
+0    1   10
+1    2   20
+2    3   30
+3    4  999
+4    5  999
+
+Warning: right has duplicate keys — merge will expand left rows
+     id   name  score     _merge
+0    1  Alice     NaN  left_only
+1    2    Bob    85.0        both
+2    2    Bob    92.0        both
+3    3  Carol     NaN  left_only
+4    4   Dave     NaN  left_only
+```
+
+## Common Patterns
+
+**Pattern 1: Method chaining with pipe**
+`df.pipe(func1).pipe(func2, arg="value")` enables readable chains where functions take a DataFrame as first argument — the pandas equivalent of method chaining in tidyverse R.
+
+**Pattern 2: transform vs apply**
+`groupby(...).transform(fn)` applies `fn` to each group and returns a Series or DataFrame the same size as the original — for adding group-level stats as a new column. `groupby(...).apply(fn)` returns one result per group.
+
+**Pattern 3: Categorical dtype for memory savings**
+`df["col"] = df["col"].astype("category")` converts string columns to a categorical representation — stores integers internally with a lookup table, saving 10–100x memory for columns with few unique values.
+
+## Edge Cases
+
+- **Duplicate column names after merge**: If both DataFrames have a column with the same name (not used as the merge key), pandas suffixes them with `_x` and `_y`. Access them explicitly.
+- **NULL propagation in numeric ops**: `np.nan` propagates through all NumPy operations. Use `df.fillna(0)` or `df.sum(skipna=True)` explicitly to handle NaN.
+- **Mutable Dtype changes**: Changing a column's dtype from `int64` to `object` creates a full copy. Avoid repeated dtype conversions in loops.
+
+## Reflection Prompts
+
+1. You run `df[df.score > 50]["grade"] = "Pass"` and the assignment seems to work but later inspection shows no Pass grades. Why did this happen and how does `loc` fix it?
+2. You merge two DataFrames and a row that should match doesn't appear in the result. The merge key values look identical. What might be causing the mismatch, and what pandas string methods can you use to debug it?
+3. What is the computational complexity of `groupby("col").agg("sum")` on a DataFrame with N rows and G groups? Why is `transform` faster than `apply` for adding group-level aggregates as new columns?

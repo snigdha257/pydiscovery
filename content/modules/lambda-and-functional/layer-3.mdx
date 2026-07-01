@@ -1,0 +1,224 @@
+# Layer 3 — lambda-and-functional
+
+## Philosophical / Historical Connection
+
+Church's lambda calculus (1936) began as an answer to a question about the foundations of mathematics: what is the *minimal* set of concepts needed to express all computation? Church's answer was startling: variable binding, function abstraction, and function application — nothing else. His notation `λx.x` means "a function that takes x and returns x." This is the direct ancestor of Python's `lambda x: x`.
+
+What made Church's insight radical was its *generality*: by treating functions as values — passing them to other functions, returning them from functions, composing them freely — you could express any computable function. Python's lambda, `map()`, `filter()`, `reduce()`, and first-class function semantics are the direct engineering realisation of Church's vision, 90 years later, in a language Church never imagined.
+
+## Real-World Applications
+
+Functional programming patterns in Python are not mere curiosities — they are essential tools for data processing:
+
+```python
+from functools import reduce, partial, lru_cache
+from typing import Callable, Iterable, TypeVar, Generic
+from dataclasses import dataclass
+
+T = TypeVar('T')
+U = TypeVar('U')
+
+# Partial application — fix some arguments, get a new function
+def power(base: float, exponent: float) -> float:
+    return base ** exponent
+
+square = partial(power, exponent=2)
+cube = partial(power, exponent=3)
+sqrt = partial(power, exponent=0.5)
+
+print(f"5 squared = {square(5)}")  # 25
+print(f"5 cubed = {cube(5)}")      # 125
+print(f"sqrt(16) = {sqrt(16)}")    # 4.0
+
+# Function composition — the essence of functional programming
+def compose(*functions: Callable) -> Callable:
+    """Compose functions: compose(f, g, h)(x) = f(g(h(x)))"""
+    def composed(x):
+        result = x
+        for func in reversed(functions):
+            result = func(result)
+        return result
+    return composed
+
+# Example: a text processing pipeline as composition
+def clean(s: str) -> str:
+    return s.strip().lower()
+
+def tokenize(s: str) -> list[str]:
+    return s.split()
+
+def remove_stopwords(tokens: list[str]) -> list[str]:
+    STOPWORDS = {"the", "a", "an", "is", "are", "was", "were", "of", "in", "to"}
+    return [t for t in tokens if t not in STOPWORDS]
+
+def count_words(tokens: list[str]) -> dict[str, int]:
+    return dict(reduce(
+        lambda acc, word: {**acc, word: acc.get(word, 0) + 1},
+        tokens,
+        {}
+    ))
+
+process_text = compose(count_words, remove_stopwords, tokenize, clean)
+
+text = "The quick brown fox jumps over the lazy dog in the forest"
+print(process_text(text))
+# {'quick': 1, 'brown': 1, 'fox': 1, 'jumps': 1, 'over': 1, 'lazy': 1, 'dog': 1, 'forest': 1}
+
+# Reduce as a general accumulation pattern
+def flatten(nested: list[list[T]]) -> list[T]:
+    return reduce(lambda acc, inner: acc + inner, nested, [])
+
+def group_by_first_letter(words: list[str]) -> dict[str, list[str]]:
+    def add_to_group(acc: dict, word: str) -> dict:
+        key = word[0].upper()
+        return {**acc, key: acc.get(key, []) + [word]}
+    return reduce(add_to_group, words, {})
+
+words = ["apple", "banana", "apricot", "blueberry", "cherry"]
+print(group_by_first_letter(words))
+# {'A': ['apple', 'apricot'], 'B': ['banana', 'blueberry'], 'C': ['cherry']}
+
+# Memoisation — caching function results
+@lru_cache(maxsize=256)
+def fibonacci(n: int) -> int:
+    """Classic recursive fib with memoisation — O(n) instead of O(2^n)."""
+    if n < 2:
+        return n
+    return fibonacci(n - 1) + fibonacci(n - 2)
+
+# Time the difference
+import time
+def timed_fib(n: int, memoized: bool = True) -> int:
+    if memoized:
+        fibonacci.cache_clear()
+    start = time.perf_counter()
+    result = fibonacci(n) if memoized else _slow_fib(n)
+    elapsed = time.perf_counter() - start
+    return result, elapsed
+
+def _slow_fib(n: int) -> int:
+    if n < 2:
+        return n
+    return _slow_fib(n - 1) + _slow_fib(n - 2)
+
+print(f"Memoized fib(30): {timed_fib(30, True)}")   # ~0.0001s
+print(f"Unmemoized fib(30): {timed_fib(30, False)}")  # ~0.3s
+```
+
+The `lru_cache` decorator (from `functools`) is a particularly elegant demonstration of Church's insight: since functions are values, they can be *stored* in a cache dictionary, and the cache can be consulted before recomputing. The memoised `fibonacci` runs in O(n) time instead of O(2^n) because each unique input is computed only once.
+
+## Why It Matters
+
+Church's lambda calculus showed that the concept of a *function* is sufficient to express all computation. This is not just a mathematical curiosity — it has practical consequences. Programs built around function composition, rather than imperative step-by-step instructions, tend to be more concise, more testable, and more obviously correct. Each function does one thing; composed together, they do complex things.
+
+Python's lambda is limited (single expression, no statements) by design — this is not a weakness but a philosophical commitment: lambda functions should be transparent about what they do. A function that spans multiple lines is doing too much to be a true lambda in Church's sense.
+
+## Advanced Patterns
+
+```python
+from typing import Callable, TypeVar, Generic
+from functools import reduce
+
+T = TypeVar('T')
+U = TypeVar('U')
+
+# The Y combinator — recursion without named functions
+# Y = λf.(λx.f(x x))(λx.f(x x))
+# In Python, using mutable default argument to break the infinite expansion:
+def Y(combiner: Callable[[Callable], Callable]) -> Callable:
+    """
+    The Y combinator — enables recursion without a named function.
+    combiner: takes a recursive function and returns a new function with the recursion filled in.
+    """
+    def recurse(*args, **kwargs):
+        return combiner(recurse)(*args, **kwargs)
+    return recurse
+
+# factorial via Y combinator — no named recursion!
+factorial = Y(lambda f: lambda n: 1 if n == 0 else n * f(n - 1))
+print(f"5! = {factorial(5)}")  # 120
+
+# Map-reduce as a functional pattern
+def map_reduce(
+    mapper: Callable[[T], Iterable[U]],
+    reducer: Callable[[U, U], U],
+    items: list[T]
+) -> list[U]:
+    """Classic map-reduce pattern — map to intermediate values, reduce to final results."""
+    intermediate = [item for x in items for item in mapper(x)]
+    return list(reduce(lambda acc, item: acc + [reducer(acc[-1], item) if acc else item], 
+                       intermediate, []))
+
+# Word count via map-reduce
+texts = [
+    "the quick brown fox",
+    "the lazy dog sleeps",
+    "the quick fox jumps"
+]
+
+word_count = map_reduce(
+    mapper=lambda text: text.split(),
+    reducer=lambda acc, word: acc + 1,
+    items=texts
+)
+print(f"Total words: {word_count}")  # [4, 4, 3]
+
+# Functor and Monad patterns in Python
+from typing import TypeVar
+
+T = TypeVar('T')
+U = TypeVar('U')
+
+class Maybe(Generic[T]):
+    """Maybe monad — represents a value that might not exist."""
+    
+    def __init__(self, value: T = None, is_just: bool = True):
+        self._value = value
+        self._is_just = is_just
+    
+    @classmethod
+    def just(cls, value: T) -> "Maybe[T]":
+        return cls(value, is_just=True)
+    
+    @classmethod
+    def nothing(cls) -> "Maybe[T]":
+        return cls(is_just=False)
+    
+    def map(self, fn: Callable[[T], U]) -> "Maybe[U]":
+        if not self._is_just:
+            return Maybe.nothing()
+        return Maybe.just(fn(self._value))
+    
+    def flat_map(self, fn: Callable[[T], "Maybe[U]"]) -> "Maybe[U]":
+        """Monadic bind — chain operations that might fail."""
+        if not self._is_just:
+            return Maybe.nothing()
+        return fn(self._value)
+    
+    def get_or_else(self, default: T) -> T:
+        return self._value if self._is_just else default
+
+# Safe chaining of operations that might fail
+def safe_get(d: dict, *keys):
+    result = Maybe.just(d)
+    for key in keys:
+        result = result.flat_map(lambda d: Maybe.just(d[key]) if key in d else Maybe.nothing())
+    return result
+
+data = {"user": {"profile": {"name": "Alice"}}}
+name = safe_get(data, "user", "profile", "name").get_or_else("Unknown")
+missing = safe_get(data, "user", "missing", "key").get_or_else("N/A")
+print(f"Name: {name}")    # Alice
+print(f"Missing: {missing}")  # N/A
+```
+
+The `Maybe` monad implements the functional programming concept of *obligatory* null checking: instead of checking `if x is not None` at each step, you chain operations with `map` and `flat_map`, and the Nothing propagation happens automatically. This is the type-theoretic solution to the billion-dollar mistake — making the absence of a value visible in the type system.
+
+## Reflection Prompts
+
+- Church's lambda calculus showed that functions are sufficient to express all computation. Does this mean that functional programming is the "purest" paradigm? Is there a fundamental difference between expressing computation with functions versus with statements and mutable state?
+- The Y combinator enables recursion without a named function — but it's complex and rarely used directly. What does this tell us about the relationship between named and anonymous functions in programming languages?
+- The `Maybe` monad makes null propagation automatic but requires all operations to participate in the pattern. At what scale does the overhead of the monadic pattern become worthwhile, and when does explicit null-checking remain clearer?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

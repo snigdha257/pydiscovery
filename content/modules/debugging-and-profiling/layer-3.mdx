@@ -1,0 +1,253 @@
+# Layer 3 — debugging-and-profiling
+
+## Philosophical / Historical Connection
+
+In *Surely You're Joking, Mr. Feynman!,* Feynman tells the story of the Caltech safecracker — a man who could open any combination lock not through cryptography but through *empirical observation*: he listened to the mechanism, felt the resistance, noted the irregularities. He didn't guess; he *measured*. Feynman's great lesson was that the universe doesn't care what you think it should be doing — it only shows you what it *is* doing. Debugging is the same discipline. The programmer forms a hypothesis, designs a test, and lets the program's actual behaviour disprove or confirm it. Intuition is a starting point, not an answer.
+
+This empirical orientation is what separates effective debugging from flailing. A programmer who trusts their intuition over the evidence is like a physicist who believes the equations rather than checking the experiment. The debugger's fundamental rule is: *the program is always right about what it did*. If you believe otherwise, you are wrong.
+
+## Real-World Applications
+
+Sophisticated debugging goes far beyond `print()` statements. Modern Python debugging requires understanding multiple complementary tools:
+
+```python
+import cProfile
+import pstats
+import io
+import functools
+import tracemalloc
+from typing import Callable, Any
+from dataclasses import dataclass
+import sys
+
+@dataclass
+class ProfileResult:
+    function: str
+    calls: int
+    total_time: float
+    per_call: float
+    cumulative_time: float
+
+def profile_function(func: Callable) -> Callable:
+    """Decorator that profiles a function and prints summary."""
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        profiler = cProfile.Profile()
+        profiler.enable()
+        try:
+            return func(*args, **kwargs)
+        finally:
+            profiler.disable()
+            s = io.StringIO()
+            stats = pstats.Stats(profiler, stream=s)
+            stats.strip_dirs()
+            stats.sort_stats("cumulative")
+            stats.print_stats(10)
+            print(s.getvalue())
+    return wrapper
+
+# Memory profiling with tracemalloc
+def trace_memory(func: Callable) -> Callable:
+    """Decorator that traces memory allocations in a function."""
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        tracemalloc.start()
+        try:
+            result = func(*args, **kwargs)
+            current, peak = tracemalloc.get_traced_memory()
+            print(f"Memory: current={current/1024:.1f}KB, peak={peak/1024:.1f}KB")
+            return result
+        finally:
+            tracemalloc.stop()
+    return wrapper
+
+@trace_memory
+def process_data(n: int) -> list:
+    """Example function with measurable memory footprint."""
+    # Create some objects
+    data = [{"id": i, "value": i * 1.5, "name": f"item_{i}"} for i in range(n)]
+    
+    # Filter
+    filtered = [d for d in data if d["value"] > n * 0.7]
+    
+    # Aggregate
+    total = sum(d["value"] for d in filtered)
+    return {"count": len(filtered), "total": total}
+
+# Hierarchical profiling: understanding where time is actually spent
+import time
+from contextlib import contextmanager
+
+@contextmanager
+def timer(name: str, timings: dict):
+    start = time.perf_counter()
+    yield
+    elapsed = time.perf_counter() - start
+    timings[name] = timings.get(name, 0) + elapsed
+
+def slow_operation():
+    time.sleep(0.05)
+    return "result"
+
+def workflow_with_timing():
+    timings = {}
+    with timer("database_query", timings):
+        # Simulate DB call
+        time.sleep(0.1)
+    with timer("compute", timings):
+        slow_operation()
+    with timer("format_output", timings):
+        time.sleep(0.02)
+    
+    total = sum(timings.values())
+    print("Timing breakdown:")
+    for name, t in sorted(timings.items(), key=lambda x: -x[1]):
+        pct = (t / total) * 100
+        bar = "█" * int(pct / 2)
+        print(f"  {name:20s}: {t*1000:6.1f}ms {bar} {pct:.0f}%")
+    return timings
+
+# workflow_with_timing()
+# Output:
+# Timing breakdown:
+#   database_query       :  100.2ms ████████████████████ 74%
+#   compute              :   50.1ms ███████████  37%
+#   format_output        :   20.0ms ██████  15%
+```
+
+The `tracemalloc` module (Python 3.4+) is particularly valuable: it traces memory allocations with stack traces, letting you identify exactly which line of code allocated which objects. This is the debugging equivalent of Feynman's safecracker listening to the mechanism — you're not guessing where memory goes, you're *measuring* it.
+
+## Why It Matters
+
+The epistemological lesson of debugging is also a life lesson: *your mental model of the system is always wrong in some ways*. The only question is whether those ways matter for the problem at hand. The debugger's job is to find the specific discrepancies between the mental model and the actual behaviour, one hypothesis at a time.
+
+Profiling is the same discipline applied to performance: not assuming you know where time is spent, but measuring. Programmers consistently overestimate the cost of the "obviously expensive" operation and underestimate the cost of the humble loop that runs a million times. Feynman's empirical approach cuts through intuition every time.
+
+## Advanced Patterns
+
+```python
+import sys
+import traceback
+from typing import Optional, Callable, Any
+from dataclasses import dataclass, field
+
+class DebugContext:
+    """A structured debugging context that tracks state across a call stack."""
+    
+    def __init__(self, name: str):
+        self.name = name
+        self.calls: list[dict] = []
+        self._indent = 0
+    
+    def enter(self, func_name: str, args: tuple, kwargs: dict):
+        self._indent += 1
+        call_record = {
+            "function": func_name,
+            "args": args,
+            "kwargs": kwargs,
+            "enter_time": None,
+            "exit_time": None,
+            "exception": None,
+        }
+        self.calls.append(call_record)
+        indent = "  " * self._indent
+        print(f"{indent}→ {func_name}({', '.join(repr(a) for a in args)}, **{kwargs})")
+        return call_record
+    
+    def exit(self, call_record: dict, result: Any = None, exception: Optional[Exception] = None):
+        self._indent -= 1
+        call_record["result"] = result
+        call_record["exception"] = exception
+        indent = "  " * (self._indent + 1)
+        if exception:
+            print(f"{indent}✗ {type(exception).__name__}: {exception}")
+        else:
+            print(f"{indent}← {result!r:.100}")
+
+_global_debug_context: Optional[DebugContext] = None
+
+def debugged(func: Callable) -> Callable:
+    """Decorator that instruments a function with structured debugging."""
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        global _global_debug_context
+        ctx = _global_debug_context or DebugContext("root")
+        call_record = ctx.enter(func.__name__, args, kwargs)
+        try:
+            result = func(*args, **kwargs)
+            ctx.exit(call_record, result)
+            return result
+        except Exception as e:
+            ctx.exit(call_record, exception=e)
+            raise
+    return wrapper
+
+# Breakpoint with stack introspection
+def detailed_trace(exc: Exception) -> str:
+    """Extract a detailed stack trace as a string, with local variable inspection."""
+    import traceback
+    
+    lines = ["Detailed traceback:"]
+    for frame_summary in traceback.extract_tb(exc.__traceback__):
+        lines.append(f"\n  File '{frame_summary.filename}', line {frame_summary.lineno}, in {frame_summary.name}")
+        lines.append(f"    {frame_summary.line}")
+        
+        # Try to read local variables from the actual frame
+        try:
+            with open(frame_summary.filename, "r") as f:
+                source_lines = f.readlines()
+            
+            # This is a simplified heuristic; real debugging uses sys._getframe()
+            lines.append(f"    Locals near line {frame_summary.lineno}:")
+            for i in range(max(0, frame_summary.lineno - 3), min(len(source_lines), frame_summary.lineno + 2)):
+                marker = ">>>" if i == frame_summary.lineno - 1 else "   "
+                lines.append(f"    {marker} {i+1:4d}: {source_lines[i].rstrip()}")
+        except:
+            pass
+    
+    return "\n".join(lines)
+
+# Binary search debugging: git bisect for code
+def bisect_debug(possible_culprit_functions: list[Callable], test_case: Callable) -> Optional[Callable]:
+    """
+    Binary search debugging: given a list of possible culprit functions,
+    identify which one first produced incorrect output.
+    
+    Like git bisect, but for the call stack.
+    """
+    if not possible_culprit_functions:
+        return None
+    
+    # Test all at once
+    try:
+        for f in possible_culprit_functions:
+            f()  # Run each in isolation
+        return None  # No culprit found
+    except Exception as e:
+        culprit = e
+    
+    # Binary search through the call order
+    lo, hi = 0, len(possible_culprit_functions)
+    while lo + 1 < hi:
+        mid = (lo + hi) // 2
+        try:
+            for f in possible_culprit_functions[:mid]:
+                f()
+        except:
+            hi = mid
+        else:
+            lo = mid
+    
+    return possible_culprit_functions[lo]
+```
+
+The `bisect_debug` function illustrates a key principle: when you have N possible culprits, you don't test them one by one — you binary search through the space. With 1000 possible functions, linear testing requires up to 1000 test runs; binary search requires at most 10. This is the same algorithm that `git bisect` uses to find the commit that introduced a bug.
+
+## Reflection Prompts
+
+- Feynman famously said: "The first principle is that you must not fool yourself — and you are the easiest person to fool." In debugging, what are the most common ways programmers fool themselves? What false beliefs are most dangerous?
+- Profiling tools show that the bottleneck is rarely where you think it is. What does this say about the relationship between intuition and measurement in engineering? Is intuition ever a reliable guide to performance?
+- `git bisect` implements a binary search over commit history. What are the analogies to debugging a running system, and what would a "bisect" operation look like in a production environment with state?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

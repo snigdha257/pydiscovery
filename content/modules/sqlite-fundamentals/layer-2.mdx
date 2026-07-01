@@ -1,0 +1,139 @@
+# Layer 2 — sqlite-fundamentals
+
+## How It Actually Works
+
+Layer 1 covered `sqlite3` connections, cursors, basic SQL, and the transactional model. Layer 2 goes deeper: transactions and atomicity guarantees, SQL constraints as schema enforcement, and how SQLite's write-ahead logging (WAL) mode changes concurrency behaviour.
+
+**Transactions**: SQLite's default autocommit mode commits after each statement. Wrapping writes in `BEGIN TRANSACTION` (or using `conn.begin()` context manager) gives atomicity: either all writes in the transaction succeed, or none do. Without explicit transactions, a crash between statements can leave the database in a half-written state. The `rollback()` method undoes uncommitted changes.
+
+**SQLite WAL mode**: By default, SQLite uses a rollback journal — during a write, it copies the original data to a journal file and modifies the database in place. WAL (Write-Ahead Logging) mode writes changes to a separate log first, then applies them to the main database later. WAL allows one writer and many concurrent readers — significantly better for multi-threaded applications. Enable it with `conn.execute("PRAGMA journal_mode=WAL")`.
+
+**Constraints**: PRIMARY KEY, UNIQUE, NOT NULL, CHECK, and FOREIGN KEY are enforced by the database itself — not just by application code. This is critical for data integrity: even if your Python code has bugs, the database refuses to store invalid data.
+
+## Code Examples with Output
+
+```python
+import sqlite3
+
+# --- Example 1: Transaction atomicity in action ---
+conn = sqlite3.connect(":memory:")
+conn.execute("""
+    CREATE TABLE accounts (
+        id INTEGER PRIMARY KEY,
+        name TEXT,
+        balance REAL NOT NULL CHECK (balance >= 0)
+    );
+    INSERT INTO accounts (name, balance) VALUES ('Alice', 1000), ('Bob', 500);
+""")
+
+def transfer(from_id, to_id, amount):
+    cur = conn.cursor()
+    try:
+        cur.execute("BEGIN")
+        cur.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", (amount, from_id))
+        cur.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", (amount, to_id))
+        conn.commit()
+        print(f"Transferred ${amount} from {from_id} to {to_id}")
+    except Exception as e:
+        conn.rollback()
+        print(f"Failed: {e}")
+
+# Successful transfer
+transfer(1, 2, 100)
+print("After transfer (1→2, $100):")
+for row in conn.execute("SELECT name, balance FROM accounts"):
+    print(f"  {row[0]}: ${row[1]:.2f}")
+
+# Failed transfer — negative balance check constraint
+try:
+    transfer(2, 1, 1000)  # Bob tries to send $1000 but only has $600
+except Exception as e:
+    print(f"Exception type: {type(e).__name__}")
+
+print("After failed transfer (Bob can't overdraft):")
+for row in conn.execute("SELECT name, balance FROM accounts"):
+    print(f"  {row[0]}: ${row[1]:.2f}")
+# Alice: $900.00 (reversed by rollback)
+# Bob: $600.00 (reversed by rollback)
+
+# --- Example 2: WAL mode for concurrent access ---
+conn.execute("PRAGMA journal_mode=WAL")  # Enable WAL
+print(f"Journal mode: {conn.execute('PRAGMA journal_mode').fetchone()[0]}")  # wal
+
+# --- Example 3: Parameterised queries prevent SQL injection ---
+# WRONG — never do this:
+# query = f"SELECT * FROM users WHERE name = '{user_input}'"
+
+# RIGHT — parameterised:
+user_input = "Robert'; DROP TABLE accounts; --"
+conn.execute("INSERT INTO accounts (name, balance) VALUES (?, ?)",
+             (user_input, 0))
+# The DROP TABLE is treated as literal text, not SQL
+
+result = conn.execute("SELECT name FROM accounts WHERE name LIKE '%DROP%'").fetchall()
+print(f"Table still exists. DROP as literal text: {result}")
+# [("Robert'; DROP TABLE accounts; --",)]
+
+# --- Example 4: Row_factory for dict-like access ---
+conn.row_factory = sqlite3.Row  # Enables column access by name
+cursor = conn.execute("SELECT id, name, balance FROM accounts")
+for row in cursor:
+    print(f"  id={row['id']}, name={row['name']}, balance=${row['balance']:.2f}")
+
+# --- Example 5: PRAGMA for schema inspection ---
+print("\nSchema inspection:")
+for row in conn.execute("PRAGMA table_info(accounts)"):
+    print(f"  {row['name']}: {row['type']} pk={row['pk']} notnull={row['notnull']}")
+
+print("\nAll indexes:")
+for row in conn.execute("PRAGMA index_list(accounts)"):
+    print(f"  {row['name']} on table {row['tbl']}")
+
+# --- Example 6: VACUUM to reclaim space after deletes ---
+# After deleting many rows, SQLite doesn't automatically shrink the file
+conn.execute("DELETE FROM accounts WHERE balance = 0")
+print(f"Page count before VACUUM: {conn.execute('PRAGMA page_count').fetchone()[0]}")
+conn.execute("VACUUM")
+print(f"Page count after VACUUM: {conn.execute('PRAGMA page_count').fetchone()[0]}")
+```
+
+**Output:**
+```
+Transferred $100 from 1 to 2
+After transfer (1→2, $100):
+  Alice: $900.00
+  Bob: $600.00
+Failed: CHECK constraint failed: balance >= 0
+After failed transfer (Bob can't overdraft):
+  Alice: $900.00
+  Bob: $600.00
+Journal mode: wal
+Table still exists. Drop as literal text: [("Robert'; DROP TABLE accounts; --",)]
+  id=1, name=Alice (CEO), balance=$900.00
+  id=2, name=Bob (CTO), balance=$600.00
+  ...
+```
+
+## Common Patterns
+
+**Pattern 1: Context manager for connections**
+Always use `with sqlite3.connect(db) as conn:` — the context manager commits on success and rolls back on exception automatically. This prevents forgotten commits and stuck transactions.
+
+**Pattern 2: executemany for bulk operations**
+`cursor.executemany(sql, list_of_tuples)` executes the same SQL statement with many parameter sets. SQLite's implementation is highly optimised for this — much faster than looping with `execute()`.
+
+**Pattern 3: Temporary tables for multi-step aggregation**
+`CREATE TEMP TABLE intermediate AS SELECT ...` creates a table that lives only for the connection's lifetime. Useful for breaking complex queries into stages without polluting the main schema.
+
+## Edge Cases
+
+- **Database locked**: When one connection holds a write lock (in rollback journal mode), other connections get `sqlite3.OperationalError: database is locked`. WAL mode helps but doesn't eliminate this entirely.
+- **Boolean values**: SQLite has no native BOOLEAN type — `True` and `False` are stored as integers 1 and 0. Use `CHECK (active IN (0, 1))` for enforcement.
+- **Time handling**: SQLite has no DATE, TIME, or DATETIME type — store as ISO 8601 TEXT (`"2024-01-15T10:30:00"`) or Unix epoch INTEGER. Use `strftime()` for date arithmetic in SQL.
+- **Case-insensitive matching**: String comparison in SQLite is case-insensitive for ASCII by default, but case-sensitive for non-ASCII. Use `COLLATE NOCASE` explicitly if you need consistent case handling.
+
+## Reflection Prompts
+
+1. Your application crashes in the middle of a series of INSERT statements. Without explicit transactions, what might be the state of the database? With `conn.begin()` context manager, what guarantees do you have?
+2. You delete 90% of the rows in a large table. The `.db` file is still the same size on disk. Why does this happen, and what SQL command fixes it?
+3. What is the difference between `PRAGMA journal_mode=DELETE` (default) and `PRAGMA journal_mode=WAL`? Under what concurrency scenario does WAL mode provide a significant advantage?

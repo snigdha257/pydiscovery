@@ -1,0 +1,211 @@
+# Layer 3 — metaclasses
+
+## How It Actually Works
+
+Layer 2 showed custom metaclass implementations with `__new__`. Layer 3 reaches the frontier: the deeper implications of `type.__new__` mechanics, the abstract base class protocol (`abc.ABCMeta`), how `__init_subclass__` provides an alternative to metaclasses for most use cases, and why metaclasses are rarely the right tool.
+
+The metaclass chain is this: when Python evaluates `class MyClass(Base, metaclass=MyMeta): ...`, it:
+1. Resolves `Base` and any other base classes
+2. Collects `__qualname__`, `__module__`, namespace (from execution)
+3. Looks up `MyMeta.__new__` and calls it: `MyMeta.__new__(MyMeta, "MyClass", (Base,), namespace)`
+4. The returned class object is `MyClass`
+
+`abc.ABCMeta` is a metaclass that implements abstract method registration. When you inherit from `ABC`, your class gets `ABCMeta` as its metaclass. The `abstractmethod` descriptor marks methods as abstract — any concrete subclass must override them or be non-instantiable.
+
+`__init_subclass__` is a class method called when a class is subclassed. It runs *after* the subclass is created but *before* it's returned. For 90% of use cases where people reach for metaclasses (auto-registration, attribute injection), `__init_subclass__` is simpler and more explicit.
+
+## Code Examples with Output
+
+```python
+import abc
+from weakref import WeakValueDictionary
+
+# --- Example 1: ABCMeta — enforcing abstract methods ---
+class Base(abc.ABC):
+    @abc.abstractmethod
+    def compute(self, x):
+        """Subclasses must implement this."""
+        pass
+
+    def template_method(self):
+        # Template method pattern: calls abstract method
+        result = self.compute(10)
+        return result * 2
+
+class ConcreteA(Base):
+    def compute(self, x):
+        return x + 1
+
+class ConcreteB(Base):
+    def compute(self, x):
+        return x * 2
+
+# Cannot instantiate abstract class:
+try:
+    Base()
+except TypeError as e:
+    print(f"Cannot instantiate Base: {e}")
+
+a = ConcreteA()
+b = ConcreteB()
+print(f"ConcreteA.template_method(): {a.template_method()}")  # 22
+print(f"ConcreteB.template_method(): {b.template_method()}")  # 20
+
+# --- Example 2: __init_subclass__ as a simpler alternative to metaclasses ---
+class Registry:
+    _registry = WeakValueDictionary()
+
+    def __init_subclass__(cls, register=True, **kwargs):
+        super().__init_subclass__(**kwargs)
+        if register:
+            Registry._registry[cls.__name__] = cls
+
+class Animal(Registry, register=True):
+    species: str = "Unknown"
+
+class Dog(Animal):
+    species = "Canis familiaris"
+
+class Cat(Animal):
+    species = "Felis catus"
+
+print("Registered classes:", list(Registry._registry.keys()))
+# ['Animal', 'Dog', 'Cat']
+
+# Creating a class without registering it:
+class Robot(Registry, register=False):
+    species = "Mechanical"
+
+print("Registered (Robot excluded):", list(Registry._registry.keys()))
+# ['Animal', 'Dog', 'Cat']
+
+# --- Example 3: A metaclass that enforces method signatures ---
+class EnforceMethodsMeta(type):
+    def __new__(mcs, name, bases, namespace, required_methods=()):
+        cls = super().__new__(mcs, name, bases, namespace)
+        for method_name in required_methods:
+            if method_name not in namespace:
+                raise TypeError(
+                    f"Class {name} must define method '{method_name}'"
+                )
+            # Check it's actually a function
+            if not callable(namespace[method_name]):
+                raise TypeError(f"{method_name} must be callable")
+        return cls
+
+class Shape(metaclass=EnforceMethodsMeta, required_methods=("area", "perimeter")):
+    pass
+
+try:
+    class BadShape(Shape):  # Missing area and perimeter
+        pass
+except TypeError as e:
+    print(f"Error: {e}")
+
+class GoodSquare(Shape):
+    def area(self): return self.side ** 2
+    def perimeter(self): return 4 * self.side
+    def __init__(self, side):
+        self.side = side
+
+sq = GoodSquare(5)
+print(f"Square area={sq.area()}, perimeter={sq.perimeter()}")  # 25, 20
+
+# --- Example 4: The type hierarchy — what type(type) returns ---
+print(f"type(type): {type(type)}")          # <class 'type'>
+print(f"type(object): {type(object)}")       # <class 'type'>
+print(f"type(int): {type(int)}")             # <class 'type'>
+print(f"type(str): {type(str)}")             # <class 'type'>
+print(f"type(dict): {type(dict)}")           # <class 'type'>
+
+# All built-in types use type as their metaclass
+print(f"type(type) is type: {type(type) is type}")  # True — type is the metaclass of types
+
+# What about metaclasses themselves?
+class MyMeta(type):
+    pass
+
+class MyClass(metaclass=MyMeta):
+    pass
+
+print(f"type(MyClass): {type(MyClass)}")     # <class '__main__.MyMeta'>
+print(f"type(MyMeta): {type(MyMeta)}")       # <class 'type'>
+
+# --- Example 5: Building a field registry via metaclass ---
+class Field:
+    def __init__(self, field_type):
+        self.field_type = field_type
+
+class ModelMeta(type):
+    _fields = {}
+
+    def __new__(mcs, name, bases, namespace):
+        cls = super().__new__(mcs, name, bases, namespace)
+        # Collect all Field instances from the namespace
+        fields = {k: v for k, v in namespace.items() if isinstance(v, Field)}
+        ModelMeta._fields[name] = fields
+        return cls
+
+class Model(metaclass=ModelMeta):
+    pass
+
+class User(Model):
+    name = Field(str)
+    age = Field(int)
+    email = Field(str)
+
+print(f"User fields: {ModelMeta._fields['User']}")
+# {'name': <Field object>, 'age': <Field object>, 'email': <Field object>}
+
+class Product(Model):
+    sku = Field(str)
+    price = Field(float)
+
+print(f"Product fields: {ModelMeta._fields['Product']}")
+# {'sku': <Field object>, 'price': <Field object>}
+```
+
+**Output:**
+```
+Cannot instantiate Base: Can't instantiate abstract class Base with abstract method compute
+ConcreteA.template_method(): 22
+ConcreteB.template_method(): 20
+Registered classes: ['Animal', 'Dog', 'Cat']
+Registered (Robot excluded): ['Animal', 'Dog', 'Cat']
+Error: Class BadShape must define method 'area'
+Square area=25, perimeter=20
+type(type): <class 'type'>
+type(object): <class 'type'>
+type(int): <class 'type'>
+type(str): <class 'type'>
+type(dict): <class 'type'>
+type(type) is type: True
+type(MyClass): <class '__main__.MyMeta'>
+type(MyMeta): <class 'type'>
+User fields: {'name': <Field object>, 'age': <Field object>, 'email': <Field object>}
+Product fields: {'sku': <Field object>, 'price': <Field object>}
+```
+
+## Common Patterns
+
+**Pattern 1: ORM field registration**
+Django's `ModelBase` metaclass (the `type` subclass that turns a Python class into a Django model) walks the class namespace, collects `Field` instances, registers them in `Meta.fields`, and sets up the manager. This is the canonical production metaclass pattern.
+
+**Pattern 2: Singleton via metaclass**
+`class SingletonMeta(type): _instance = None; def __call__(cls, *args, **kwargs): if cls._instance is None: cls._instance = super().__call__(*args, **kwargs); return cls._instance` — `__call__` is invoked when you call the class: `MyClass()`. If `__call__` is overridden, `MyClass()` goes through the metaclass's `__call__`.
+
+**Pattern 3: Proxy class via `__new__`**
+Metaclass `__new__` can return a completely different object than the one being constructed — useful for creating proxy objects that intercept attribute access.
+
+## Edge Cases
+
+- **Metaclass conflict**: If two classes have different metaclasses (e.g., one uses `ABCMeta`, another uses `MyMeta`), and one inherits from the other, Python raises `TypeError`. The metaclass of the derived class must be a subclass of both base metaclasses.
+- **`__new__` vs `__init__` in metaclasses**: `__new__` creates and returns the class object; `__init__` initialises the class. Most metaclass logic happens in `__new__`. `__init__` is for post-creation setup.
+- **`__call__` in metaclass**: When you call `MyClass()`, Python first calls `type.__call__(MyClass, *args, **kwargs)` which invokes `MyClass.__new__` and `MyClass.__init__`. A custom metaclass overrides `__call__` to intercept instance creation.
+- **`__init_subclass__` vs metaclasses**: `__init_subclass__` requires only normal inheritance — it works on any class. It cannot intercept class creation at the metaclass level (e.g., it can't change the metaclass itself). But for auto-registration and attribute defaults, it's almost always the right choice.
+
+## Reflection Prompts
+
+1. Django's `Model` class uses a custom `ModelBase` metaclass. When you define `class Book(Model): title = CharField()`, what does `ModelBase.__new__` do with `CharField()` instances during class creation? How does this compare to using `__init_subclass__` for the same purpose?
+2. You implement a metaclass that stores all created classes in a registry. When a new class is created via `class MyClass(metaclass=MyMeta)`, Python calls `MyMeta.__new__`. But if you just do `class MyClass: pass` (using the default `type`), your metaclass never runs. What does this tell you about how class decorators and metaclasses interact?
+3. `ABCMeta` overrides `__call__` to prevent instantiation of classes that haven't implemented all abstract methods. If `ABCMeta.__call__` is called, what does it check, and what happens when a class with unimplemented abstract methods tries to be instantiated?

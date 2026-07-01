@@ -1,0 +1,128 @@
+# Layer 3 — loops
+
+## Iteration as a General Programming Pattern
+
+Iteration is one of the three fundamental control flow patterns in programming (alongside sequence and selection). In Python, iteration is *everywhere* — not just in explicit loops but in comprehensions, generators, context managers, and the context protocol itself.
+
+Understanding iteration deeply means understanding Python's data model from the ground up.
+
+## Generators and Lazy Evaluation
+
+Generators produce values **lazily** — only when requested, one at a time. This is memory-efficient for large or infinite sequences:
+
+```python
+# Eager — all values in memory at once
+squares_list = [n ** 2 for n in range(10 ** 6)]  # 8 MB list
+
+# Lazy — one value at a time
+def squares_gen():
+    for n in range(10 ** 6):
+        yield n ** 2
+```
+
+The generator uses roughly constant memory regardless of the range size — a crucial property for processing large datasets.
+
+## Iterator Design Patterns
+
+The iterator pattern enables several powerful design techniques:
+
+**Pipeline pattern**: Chain operations lazily
+```python
+def grep(text, pattern):
+    for line in text:
+        if pattern in line:
+            yield line
+
+lines = grep(open("bigfile.txt"), "ERROR")
+matching = (line.upper() for line in lines)  # Also lazy
+for m in matching:
+    print(m)
+```
+
+Each stage processes one item at a time, with no intermediate lists between stages.
+
+**State machine pattern**: Iterator as state
+```python
+def vowel_counter():
+    count = 0
+    vowels = set("aeiouAEIOU")
+    while True:
+        ch = yield  # Receive character from caller
+        if ch in vowels:
+            count += 1
+        yield count  # Send current count back
+```
+
+## The Iterator Protocol and Duck Typing
+
+Python's iterator protocol is purely structural — there is no base class or interface. An object is iterable if it has an `__iter__()` method. An object is an iterator if it has both `__iter__()` and `__next__()`.
+
+This is duck typing in action: if it walks like an iterator and talks like an iterator, it is an iterator. You can create a custom iterator from any object that implements `__next__`:
+
+```python
+class CountDown:
+    def __init__(self, start):
+        self.current = start
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self.current <= 0:
+            raise StopIteration
+        result = self.current
+        self.current -= 1
+        return result
+
+for n in CountDown(5):
+    print(n)  # 5, 4, 3, 2, 1
+```
+
+## Infinite Loops as Event Loops
+
+In Python's asynchronous model, an "infinite loop" becomes a feature, not a bug:
+
+```python
+async def event_loop():
+    while True:
+        event = await get_next_event()  # non-blocking wait
+        await process(event)
+```
+
+This is the model behind asyncio, Tornado, and other async frameworks. The "infinite loop" is the event loop — it runs until the application terminates.
+
+## Zeno Resolved: Why This Matters
+
+Zeno's paradox challenges our intuition about infinite processes. Python's iterator model resolves it computationally: a finite description (the loop body) can govern the production of an infinite sequence, because the loop counter or generator state advances discretely, not infinitely subdivided.
+
+The practical implication: whenever you write a loop, you are running a finite algorithm over a potentially infinite sequence. If you need to handle an infinite sequence, Python gives you generators. If you need to stop at a condition, Python gives you `break`. The tools are built into the language.
+
+## Performance Considerations
+
+Python loops are slower than C loops because each iteration involves Python-level operations (reference counting, method dispatch). Strategies for performance:
+
+```python
+# Slow: Python-level loop
+result = 0
+for x in range(10_000_000):
+    result += x
+
+# Faster: vectorised (NumPy)
+import numpy as np
+result = np.sum(np.arange(10_000_000))
+
+# Fast: built-in sum (C implementation)
+result = sum(range(10_000_000))
+```
+
+The lesson: prefer Python's built-in operations (sum, map, filter, max) over explicit loops when performance matters. These are implemented in C and are orders of magnitude faster.
+
+## Reflection Prompts
+
+- In what sense does a Python generator have a "halt problem" (Turing's termination problem) embedded in its design? When does `next(gen)` fail to return?
+- The iterator protocol uses `StopIteration` as the signal for "no more items." Why is this an exception rather than a return value? What would break if it were a return value?
+- Design a generator that produces all Pythagorean triples (a² + b² = c²) without ever terminating. What challenges do you face?
+
+---
+
+*Layer 3 established: lazy evaluation, generator design patterns, the iterator protocol as duck typing, async event loops, performance considerations.*

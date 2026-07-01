@@ -1,0 +1,40 @@
+{
+  "moduleId": "type-hints",
+  "tier": 1,
+  "title": "Type Hints: Annotating the River of Data",
+  "philosophyAnchor": {
+    "thinker": "Aristotle",
+    "work": "Categories",
+    "year": 350,
+    "connection": "Aristotle's Categories established that knowledge requires classification — that to understand something is to know what kind of thing it is. Type hints bring this Aristotelian impulse to Python: they annotate variables and functions with their categories, making the programmer's understanding explicit, checkable, and communicable to tools and collaborators.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [
+    2,
+    3,
+    4
+  ],
+  "vygotskyZone": {
+    "min": 1,
+    "max": 3
+  },
+  "prerequisiteModules": [
+    "functions-and-scope"
+  ],
+  "estimatedDurationMinutes": {
+    "layer1": 30,
+    "layer2": 50,
+    "layer3": 70
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Type hints as static analysis — a pre-execution check that the computational state will be consistent before the machine runs.",
+    "feynman": "Labelling your experimental samples before running the experiment — knowing that what you're holding is 'Trial 7B, not 7A'.",
+    "darwin": "Taxonomy as the original type system — the classification of finches by beak shape carrying information about their evolutionary history."
+  },
+  "socraticQuestions": [
+    "What is the difference between a type hint that is enforced at runtime versus one that is only enforced by static analysis tools?",
+    "How does Optional[int] differ semantically from Union[int, None] even if they behave similarly?",
+    "Why might a programmer choose NOT to use type hints in some situations?"
+  ]
+}

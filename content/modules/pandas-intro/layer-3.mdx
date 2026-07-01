@@ -1,0 +1,91 @@
+# Layer 3 — pandas-intro
+
+## Philosophical / Historical Connection
+
+George Boole's *An Investigation of the Laws of Thought* (1854) reduced complex logical expressions to combinations of AND, OR, and NOT operations on binary values. The power of his algebra was that any proposition — no matter how convoluted in natural language — could be expressed as a precise, mechanical combination of these elementary operations. "It will rain today AND either I bring an umbrella OR I stay inside" collapses, through Boolean algebra, to a single evaluation yielding True or False.
+
+Pandas brings Boole's algebraic logic to data selection. When you write `df[(df["temperature"] > 30) & (df["humidity"] < 40) | (df["storm_warning"] == True)]`, you are performing Boolean algebra on column vectors — selecting exactly the rows where the compound proposition is true. The index alignment, the broadcasting of scalar comparisons, the bitwise `&` and `|` operators replacing Python's `and` and `or` — all of it is Boole's logic applied to tabular data at scale. Each column is a propositional function: given a row, it yields a value; given a condition, it yields a boolean mask.
+
+## Real-World Applications
+
+A naturalist's field notebook is essentially a pandas DataFrame waiting to be born. Every observation has a species, a location, a date, a measurement. Boolean indexing lets you ask questions of this data that would take hours of manual searching:
+
+```python
+import pandas as pd
+
+# A naturalist's finch observation dataset
+finches = pd.DataFrame({
+    "species": ["fortis", "scandens", "fuliginosa", "fortis", "scandens",
+                "magnirostris", "fortis", "fuliginosa", "scandens"],
+    "island": ["Daphne", "Daphne", "Santa Cruz", "Daphne", "Santa Cruz",
+               "Santa Cruz", "Daphne", "Daphne", "Santa Cruz"],
+    "year": [1976, 1976, 1976, 1977, 1977, 1977, 1978, 1978, 1978],
+    "beak_depth": [8.5, 7.0, 9.2, 9.0, 7.2, 11.4, 8.8, 9.5, 7.4],
+    "beak_length": [13.2, 11.1, 12.8, 14.0, 11.5, 16.1, 13.5, 13.0, 11.8],
+    "survived_drought": [False, True, True, False, True, True, True, False, True],
+})
+
+# Darwin's question: which species on Daphne island showed drought survival?
+darwins_question = finches[
+    (finches["island"] == "Daphne") &
+    (finches["survived_drought"] == True)
+][["species", "beak_depth", "beak_length"]].drop_duplicates("species")
+
+# Boole's question: are there observations from 1976 AND (beak depth > 9 OR survived drought)?
+booles_question = finches[
+    (finches["year"] == 1976) &
+    ((finches["beak_depth"] > 9.0) | finches["survived_drought"])
+]
+
+# Group means by species (a fold over the table — reduction)
+species_stats = finches.groupby("species")[["beak_depth", "beak_length"]].mean()
+species_stats["count"] = finches.groupby("species").size()
+```
+
+## Why It Matters
+
+Boole's great discovery was that logic and arithmetic are not separate faculties — both are algebraic systems with variables, operations, and laws. His insight maps directly to pandas: logical selection (`df[condition]`), arithmetic on columns (`df["a"] + df["b"]`), and aggregation (`df.groupby().mean()`) are all algebraic operations on structured data.
+
+What makes this philosophically interesting is the direction of the reduction. Boole wanted to show that logical reasoning was a form of calculation. Pandas shows that data reasoning is a form of logical calculation — that the questions you ask of a dataset are, underneath, boolean operations on proposition-valued columns.
+
+## Advanced Patterns
+
+**Boolean masking from `where` and `mask`** for conditional transformation:
+
+```python
+# Clip beak depths: cap outliers at 95th percentile
+cap = finches["beak_depth"].quantile(0.95)
+finches["beak_depth_clipped"] = finches["beak_depth"].where(
+    finches["beak_depth"] <= cap, cap
+)
+
+# Binary indicator: 1 if drought survival trait present in that species-year
+species_drought = finches.groupby(["species", "year"])["survived_drought"].max()
+indicator = species_drought.unstack(fill_value=False)
+```
+
+**Multi-index groupby** with named aggregation:
+
+```python
+result = (
+    finches
+    .groupby(["island", "species", "year"])
+    .agg(
+        mean_depth=("beak_depth", "mean"),
+        mean_length=("beak_length", "mean"),
+        survival_rate=("survived_drought", "mean"),
+        n_observations=("species", "count"),
+    )
+    .reset_index()
+    .sort_values(["island", "species", "year"])
+)
+```
+
+## Reflection Prompts
+
+- Boole reduced complex logical propositions to simple algebraic forms. When you chain multiple boolean conditions in pandas (`df[(A) & (B) | (C)]`), is Python's operator precedence (`&` before `|`) helping or hindering the readability of your logic?
+- Boole distinguished between "the laws of thought" (how minds actually reason) and "the laws of logic" (how reasoning *should* work). When pandas produces unexpected results due to index alignment, is the issue a bug in pandas or a mismatch between your mental model of how data "should" be selected and the actual mechanics of selection?
+- The index in a pandas DataFrame is itself a type of proposition — each row is implicitly labelled by its index value. What changes about your data operations when you treat the index as a first-class column?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

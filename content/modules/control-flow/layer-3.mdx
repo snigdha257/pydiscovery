@@ -1,0 +1,167 @@
+# Layer 3 — control-flow
+
+## Philosophical / Historical Connection
+
+In 1854, George Boole published *An Investigation of the Laws of Thought*, in which he attempted to reduce human reasoning to algebraic operations. His great insight was that logical propositions could be treated as variables — that AND, OR, and NOT were not philosophical concepts but *operators*, subject to the same algebraic laws as addition and multiplication. `A AND (B OR C)` equals `(A AND B) OR (A AND C)` — a distributive law for thought itself.
+
+Python's `if`/`elif`/`else` structure is the direct digital descendant of Boole's algebra. Every conditional branch is a Boolean expression being evaluated, a truth value being tested. The `match` statement (Python 3.10+) extends this further, adding structural pattern matching — not just "does this value equal that value?" but "does this value *have the shape* of this pattern?" The Boolean algebra that Boole formalised 170 years ago is still running inside every `if` statement in every Python program.
+
+## Real-World Applications
+
+Control flow structures are the skeleton of every program, but they become especially powerful when combined with data-driven logic. Real-world systems often use configuration-driven control flow rather than hard-coded branches:
+
+```python
+from typing import Callable, Any
+from dataclasses import dataclass
+
+@dataclass
+class ValidationRule:
+    condition: Callable[[dict], bool]
+    error_message: str
+    field: str
+
+class ValidationEngine:
+    """A rule-driven validation engine — control flow driven by data, not code."""
+    
+    def __init__(self, rules: list[ValidationRule]):
+        self.rules = rules
+    
+    def validate(self, data: dict) -> list[str]:
+        errors = []
+        for rule in self.rules:
+            try:
+                if not rule.condition(data):
+                    errors.append(f"{rule.field}: {rule.error_message}")
+            except Exception as e:
+                errors.append(f"{rule.field}: validation error — {e}")
+        return errors
+
+# Define validation rules as data — no if/elif spaghetti
+RULES = [
+    ValidationRule(
+        condition=lambda d: d.get("age", 0) >= 18,
+        error_message="must be at least 18",
+        field="age"
+    ),
+    ValidationRule(
+        condition=lambda d: "@" in d.get("email", ""),
+        error_message="must be a valid email address",
+        field="email"
+    ),
+    ValidationRule(
+        condition=lambda d: d.get("password", "") != "",
+        error_message="password cannot be empty",
+        field="password"
+    ),
+    ValidationRule(
+        condition=lambda d: len(d.get("password", "")) >= 8,
+        error_message="must be at least 8 characters",
+        field="password"
+    ),
+]
+
+def register_user(data: dict) -> str:
+    engine = ValidationEngine(RULES)
+    errors = engine.validate(data)
+    if errors:
+        raise ValueError(f"Validation failed: {'; '.join(errors)}")
+    return f"User {data['email']} registered successfully"
+
+# register_user({"age": 17, "email": "bad", "password": "x"})  # Raises
+# register_user({"age": 25, "email": "alice@example.com", "password": "correct-horse-battery"})  # OK
+```
+
+This pattern — replacing cascading conditionals with a data-driven rule engine — is a significant advance in maintainability. Adding a new validation rule requires adding a data entry, not adding a new branch to an existing if/elif chain.
+
+## Why It Matters
+
+Control flow is the mechanism by which a program *chooses*. Every branch in your code represents a decision that was made at design time about what should happen in a given circumstance. The quality of those decisions — how complete they are, how well they handle edge cases, how readable they remain as the system grows — determines the quality of the software.
+
+Boole's great contribution was showing that logical reasoning could be *mechanised*. Python's control flow structures are the mechanism. When you write an `if` statement, you are encoding a piece of logical reasoning in a form that a machine can execute. The precision required — "exactly what condition, exactly what consequence" — is the same precision that Boole brought to the study of thought itself.
+
+## Advanced Patterns
+
+```python
+from typing import TypeVar, Generic
+from enum import Enum, auto
+
+T = TypeVar('T')
+
+class Result(Generic[T]):
+    """A type-safe Either-style result type for explicit error handling."""
+    
+    class _Success:
+        __slots__ = ('value',)
+        def __init__(self, value): self.value = value
+        def is_success(self): return True
+        def is_failure(self): return False
+        def unwrap(self): return self.value
+        def unwrap_or(self, default): return self.value
+        def map(self, fn): return Result.success(fn(self.value))
+    
+    class _Failure:
+        __slots__ = ('error',)
+        def __init__(self, error): self.error = error
+        def is_success(self): return False
+        def is_failure(self): return True
+        def unwrap(self): raise RuntimeError(f"Result is Failure: {self.error}")
+        def unwrap_or(self, default): return default
+        def map(self, fn): return self  # Propagate failure
+    
+    __slots__ = ('_state',)
+    
+    def __init__(self, state):
+        self._state = state
+    
+    @classmethod
+    def success(cls, value: T) -> 'Result[T]':
+        return cls(cls._Success(value))
+    
+    @classmethod
+    def failure(cls, error: str) -> 'Result[T]':
+        return cls(cls._Failure(error))
+    
+    def is_success(self) -> bool: return self._state.is_success()
+    def is_failure(self) -> bool: return self._state.is_failure()
+    def unwrap(self) -> T: return self._state.unwrap()
+    def unwrap_or(self, default: T) -> T: return self._state.unwrap_or(default)
+    def map(self, fn) -> 'Result[T]': return self._state.map(fn)
+
+def parse_positive_int(s: str) -> Result[int]:
+    """Parse a string into a positive integer, returning Result instead of raising."""
+    try:
+        value = int(s)
+        if value <= 0:
+            return Result.failure(f"Expected positive integer, got {value}")
+        return Result.success(value)
+    except ValueError:
+        return Result.failure(f"'{s}' is not a valid integer")
+
+def divide(a: int, b: int) -> Result[int]:
+    if b == 0:
+        return Result.failure("Division by zero")
+    return Result.success(a // b)
+
+# Chaining without exception handling — explicit error propagation
+def process_division(numerator_str: str, denominator_str: str) -> Result[int]:
+    return parse_positive_int(numerator_str).map(
+        lambda n: parse_positive_int(denominator_str).map(
+            lambda d: divide(n, d)
+        ).unwrap()
+    )
+
+print(process_division("10", "2"))   # Result: success(5)
+print(process_division("10", "0"))   # Result: failure("Division by zero")
+print(process_division("abc", "2"))  # Result: failure("'abc' is not a valid integer")
+```
+
+The `Result` type makes error handling *explicit* in the type system — you cannot accidentally ignore an error, because the caller must pattern-match on the result. This is a significant improvement over exceptions for domain logic, where errors are expected parts of the computation rather than exceptional circumstances.
+
+## Reflection Prompts
+
+- Boole's algebra reduced all logical reasoning to operations on two values (true and false). Is there a meaningful limit to what logical branching can express? Are there kinds of reasoning that don't reduce to if/then?
+- The match statement treats patterns as first-class citizens. How does this change the expressiveness of Python's control flow compared to if/elif chains? What kinds of logic become simpler to express with patterns?
+- The `Result` type avoids exceptions for domain errors. When is it appropriate to use exceptions instead of explicit error types, and what does this choice say about your model of "exceptional" versus "expected"?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

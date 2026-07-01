@@ -1,0 +1,33 @@
+/* ============================================================
+   Theme: Apollo
+   Inspiration: 1970s NASA mission-control terminal
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700&family=Roboto+Mono:wght@400;500&display=swap');
+
+[data-theme="apollo"] {
+  /* Surfaces */
+  --color-surface:        #080808;
+  --color-surface-elevated: #111111;
+
+  /* Text */
+  --color-text-primary:   rgba(0, 255, 65, 0.85);
+  --color-text-secondary: rgba(0, 255, 65, 0.5);
+
+  /* Accent */
+  --color-accent:         rgba(0, 255, 65, 0.75);
+  --color-accent-muted:   rgba(0, 255, 65, 0.10);
+
+  /* Status */
+  --color-warning:        #FF8C00;
+  --color-success:        #00FF41;
+  --color-error:          #FF3333;
+
+  /* Code */
+  --color-code-bg:        #0A0A0A;
+
+  /* Fonts */
+  --font-display: 'Barlow Condensed', system-ui, sans-serif;
+  --font-body:    'Roboto Mono', monospace;
+  --font-code:    'Roboto Mono', monospace;
+}

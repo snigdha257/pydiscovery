@@ -1,0 +1,41 @@
+{
+  "moduleId": "data-classes",
+  "tier": 2,
+  "title": "Data Classes: Structured Values with Minimal Boilerplate",
+  "philosophyAnchor": {
+    "thinker": "George Boole",
+    "work": "An Investigation of the Laws of Thought",
+    "year": 1854,
+    "connection": "Boole's project was to formalise thought — to take the messy business of reasoning and reduce it to algebraic operations on well-defined values. Python's data classes continue this project: they transform the task of defining structured data types from a verbose manual process into a declarative algebraic description, generating all the machinery of a data-holding class automatically.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [
+    2,
+    3,
+    4
+  ],
+  "vygotskyZone": {
+    "min": 1,
+    "max": 3
+  },
+  "prerequisiteModules": [
+    "oop-introduction",
+    "type-hints"
+  ],
+  "estimatedDurationMinutes": {
+    "layer1": 30,
+    "layer2": 50,
+    "layer3": 70
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Data classes as structured records: the simplest possible class that still carries meaningful internal state.",
+    "feynman": "Structuring experimental observations: a data class is the programmatic equivalent of a well-designed lab notebook.",
+    "darwin": "Morphological species descriptions as data classes: defining the essential attributes that characterise a type specimen."
+  },
+  "socraticQuestions": [
+    "What methods does @dataclass automatically generate, and how does this compare to writing them manually?",
+    "How does frozen=True make a dataclass immutable, and why might immutability be desirable for data-carrying objects?",
+    "What is the difference between field() with default and field() with default_factory — when does each matter?"
+  ]
+}

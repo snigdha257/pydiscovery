@@ -1,0 +1,66 @@
+# Layer 2 — file-io
+
+## How It Actually Works
+When you call `open()`, Python requests a file descriptor from the operating system, which is an integer pointing to an entry in the operating system's per-process file descriptor table. The `with` statement ensures `__enter__` (which may call `close()`) runs even if an exception occurs — the OS file descriptor is always returned. Without `with` or explicit `close()`, the file is only fully closed when Python's garbage collector runs, which can be unpredictable.
+
+Reading and writing are buffered: Python accumulates writes in a buffer and flushes them to OS periodically or on `close()`. This is why explicitly calling `flush()` matters for interactive output, and why data can be lost if the program crashes before flush.
+
+## Code Examples with Output
+
+```python
+# Binary vs text mode — critical distinction
+with open("image.png", "rb") as f:
+    data = f.read()
+    print(type(data))  # <class 'bytes'>
+
+with open("text.txt", "wb") as f:
+    f.write("Hello bytes".encode("utf-8"))
+
+# Seeking within files
+with open("data.bin", "wb") as f:
+    f.write(b"0123456789")
+    f.seek(5)         # Move to position 5
+    f.write(b"XXXX")  # Overwrite from position 5
+    # File now contains: 01234XXXX
+
+# Readline and readlines
+with open("sample.txt", "w") as f:
+    f.write("line1\nline2\nline3\n")
+
+with open("sample.txt") as f:
+    while True:
+        line = f.readline()
+        if not line:
+            break
+        print(line.strip())
+
+# Memory-mapped files for large data
+import mmap
+with open("largefile.bin", "r+b") as f:
+    mm = mmap.mmap(f.fileno(), 0)
+    print(mm[:100])  # Slice works like reading
+    mm.close()
+
+# tempfile — safe temporary files
+import tempfile
+with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".txt") as f:
+    f.write("temporary data")
+    name = f.name  # Remember the name — file is closed but exists
+```
+
+## Common Patterns
+- **Reading all lines**: `lines = f.readlines()` or `lines = list(f)` — be careful with large files.
+- **Line-by-line processing**: `for line in f:` — memory-efficient for large files.
+- **Pathlib**: `from pathlib import Path` — provides a more object-oriented path API (`Path("data.txt").read_text()`).
+
+## Edge Cases
+- **File not closed**: Memory grows unbounded if files aren't closed — always use `with`.
+- **Encoding mismatches**: Opening a UTF-8 file with `encoding="latin-1"` produces garbled output.
+- **Cross-platform line endings**: Python translates `\r\n` (Windows) to `\n` on read; always use universal newline mode.
+
+## Reflection Prompts
+- What happens to data written with `f.write()` if you don't call `f.close()` before the program exits?
+- Why might reading a 10GB file line-by-line succeed when `f.read()` on the same file would crash?
+- What does the 'b' in `"rb"` do, and why is it important for images but not text files?
+---
+*Layer 2 established: file descriptors, buffering, seek/tell, binary mode, pathlib.*

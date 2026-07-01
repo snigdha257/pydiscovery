@@ -1,0 +1,52 @@
+# Layer 1 — environment-setup
+
+## Concept Framing
+Setting up a Python environment is like preparing a laboratory before running experiments. Just as a physicist must calibrate instruments and organise their workspace before collecting data, a Python programmer must configure their development environment before writing code. This module covers the tools and practices that form the foundation of professional Python development.
+
+## Concrete Familiar Analogies
+- **The chef's kitchen**: A chef doesn't cook in a dirty kitchen. They sharpen knives, organise ingredients, and preheat the oven. Environment setup is Python's version of this preparation — creating a clean, organised workspace before the real work begins.
+- **The musician's instrument**: A violinist tunes their instrument before playing. Environment setup is Python's tuning process — ensuring that the interpreter, editor, and package manager all work harmoniously before you write a single line of production code.
+- **The architect's foundation**: A building is only as stable as its foundation. Environment setup is the concrete slab on which your Python projects stand — get it wrong and everything built on top becomes unstable.
+
+## Key Vocabulary
+- **Python Interpreter**: The program that reads and executes Python code. It translates your source code into instructions the computer's processor can understand.
+- **Virtual Environment**: An isolated Python installation specific to a project, preventing packages installed for one project from conflicting with packages in another.
+- **pip**: Python's package manager — the tool for installing, upgrading, and removing third-party packages from the Python Package Index (PyPI).
+- **pyproject.toml**: The modern configuration file that defines a Python project's build system, dependencies, and metadata.
+- **REPL**: Read-Eval-Print Loop — an interactive environment where you can type Python code and see immediate results.
+
+## Engagement Prompt
+Think about the last time you tried to run a program and got an error because a library was missing. What if you had a way to guarantee that every project you create starts with exactly the right packages in exactly the right versions? That's what virtual environments and dependency management solve.
+
+## Brief Worked Example
+
+```bash
+# 1. Check Python is installed
+python --version
+# Output: Python 3.11.4
+
+# 2. Create a virtual environment
+python -m venv myproject-env
+
+# 3. Activate it (Windows)
+myproject-env\Scripts\activate
+# Or on macOS/Linux: source myproject-env/bin/activate
+
+# 4. Install a package
+pip install requests
+
+# 5. See what was installed
+pip list
+# Output: certifi-2023.7.22  charset-normalizer-3.3.0
+#         idna-3.4  requests-2.31.0  urllib3-2.0.7
+```
+
+```python
+# Inside the virtual environment, this now works:
+import requests
+response = requests.get("https://httpbin.org/get")
+print(response.status_code)  # Output: 200
+```
+
+---
+*Layer 1 established: environment setup concepts, vocabulary, and first practical steps.*

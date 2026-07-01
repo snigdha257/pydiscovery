@@ -1,0 +1,31 @@
+{
+  "moduleId": "context-managers",
+  "tier": 3,
+  "title": "Context Managers: The Ethics of Resource Management",
+  "philosophyAnchor": {
+    "thinker": "Norbert Wiener",
+    "work": "Cybernetics",
+    "year": 1948,
+    "connection": "Wiener's cybernetic principle of feedback — that systems must monitor their own outputs and adjust — underpins the philosophy of context managers. The 'with' statement enforces a structured pair of actions: acquire and release, open and close, lock and unlock. It is a feedback loop for resources: a mechanism that guarantees the system returns to equilibrium no matter what path it takes.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [2, 3, 4],
+  "vygotskyZone": { "min": 2, "max": 4 },
+  "prerequisiteModules": ["error-handling"],
+  "estimatedDurationMinutes": {
+    "layer1": 30,
+    "layer2": 50,
+    "layer3": 70
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Context managers as state restoration — a deterministic way of ensuring the Turing machine returns to a known state regardless of the computation path.",
+    "feynman": "Conservation laws in physics: context managers enforce 'conservation of handles' — every opened resource must be closed, like conservation of energy.",
+    "darwin": "Ecological succession as a context manager: every species that colonises a landscape must eventually release its resources for the next species."
+  },
+  "socraticQuestions": [
+    "What happens when an exception occurs inside a 'with' block? Does the context manager still run its cleanup?",
+    "Why is the context manager protocol built around __enter__ and __exit__ rather than a single __with__ method?",
+    "How does contextlib improve on the raw __enter__/__exit__ protocol, and what problems does it solve?"
+  ]
+}

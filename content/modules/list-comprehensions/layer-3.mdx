@@ -1,0 +1,206 @@
+# Layer 3 — list-comprehensions
+
+## Philosophical / Historical Connection
+
+Seymour Papert's *Mindstorms* (1980) described a radical experiment: giving children access to a computer language — Logo — that could manipulate abstract structures directly. Papert's central claim was that children could engage with deep mathematical ideas *through* computation in ways that traditional education didn't allow. Set-builder notation — `{x : x ∈ N, x > 5}` — became immediately tangible when a child could write `[x for x in range(100) if x > 5]` and *see* the result.
+
+List comprehensions are the Python embodiment of this insight. They collapse the distance between *describing a set* and *constructing it*. In traditional mathematics, `{x² : x ∈ Z, x > 0}` is a description. In Python, `[x**2 for x in range(1, 100)]` is a description that *is also a construction*. The notation is the computation.
+
+## Real-World Applications
+
+Comprehensions become powerful when combined with Python's rich iteration tools:
+
+```python
+from typing import Iterator, Generator
+from itertools import islice, groupby, count, takewhile
+from dataclasses import dataclass
+
+# Infinite generators — laziness enables infinite sequences
+def fibonacci() -> Generator[int, None, None]:
+    """Infinite fibonacci — only computed when consumed."""
+    a, b = 0, 1
+    while True:
+        yield a
+        a, b = b, a + b
+
+# Take first 10 fibonacci numbers without computing all of them
+first_10_fibs = list(islice(fibonacci(), 10))
+print(f"First 10 fibs: {first_10_fibs}")
+
+# Nested comprehension with filtering
+def prime_sieve(n: int) -> list[int]:
+    """Find all primes up to n using list comprehension with Sieve of Eratosthenes."""
+    bools = [True] * (n + 1)
+    bools[0] = bools[1] = False
+    
+    for i in range(2, int(n**0.5) + 1):
+        if bools[i]:
+            # Mark all multiples of i as non-prime
+            bools[i*i : n+1 : i] = [False] * len(bools[i*i : n+1 : i])
+    
+    return [i for i, is_prime in enumerate(bools) if is_prime]
+
+primes = prime_sieve(100)
+print(f"Primes under 100: {primes}")
+
+# Cartesian product via comprehension
+def combinations(items: list, n: int) -> list:
+    """All n-length combinations from items — Cartesian product of n copies."""
+    if n == 1:
+        return [[item] for item in items]
+    return [combo + [item] for combo in combinations(items, n - 1) for item in items]
+
+all_3_bit_strings = [list(map(int, list(f"{i:03b}"))) for i in range(8)]
+print(f"All 3-bit binary numbers: {all_3_bit_strings}")
+
+# Multi-level grouping with comprehension
+sales = [
+    {"region": "North", "product": "A", "revenue": 100},
+    {"region": "North", "product": "B", "revenue": 150},
+    {"region": "South", "product": "A", "revenue": 200},
+    {"region": "South", "product": "B", "revenue": 120},
+    {"region": "East", "product": "A", "revenue": 80},
+    {"region": "East", "product": "B", "revenue": 90},
+]
+
+from itertools import groupby
+from operator import itemgetter
+
+def pivot_table(data: list[dict], row_key: str, col_key: str, value_key: str) -> dict:
+    """Create a pivot table using comprehension and groupby."""
+    sorted_data = sorted(data, key=itemgetter(row_key, col_key))
+    
+    result = {}
+    for row_val, group in groupby(sorted_data, key=itemgetter(row_key)):
+        result[row_val] = {}
+        for item in group:
+            col_val = item[col_key]
+            result[row_val][col_val] = item[value_key]
+    
+    return result
+
+pivot = pivot_table(sales, "region", "product", "revenue")
+print(f"Pivot table: {pivot}")
+# {'North': {'A': 100, 'B': 150}, 'South': {'A': 200, 'B': 120}, 'East': {'A': 80, 'B': 90}}
+
+# Generator expression — lazy evaluation for memory efficiency
+def word_lengths(text: str) -> Iterator[int]:
+    """Generator that yields word lengths lazily — never materialises full list."""
+    return (len(word) for word in text.split())
+
+# Chaining generators — like composing functions
+def take_while(predicate, iterator):
+    for item in iterator:
+        if not predicate(item):
+            break
+        yield item
+
+# All combinations with condition
+pairs = [(a, b) for a in range(1, 10) for b in range(a, 10) if (a + b) % 7 == 0]
+print(f"Pairs summing to multiple of 7: {pairs}")
+
+# Transpose a matrix using nested comprehension
+matrix = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+transposed = [[row[i] for row in matrix] for i in range(len(matrix[0]))]
+print(f"Transposed: {transposed}")
+```
+
+The generator expression `(len(word) for word in text.split())` is key: unlike a list comprehension, it does not materialise all word lengths simultaneously. The parentheses create a generator object — a lazy iterator that computes each length only when requested. For a 10GB text file, a list comprehension would crash; a generator expression processes it one word at a time.
+
+## Why It Matters
+
+Papert's insight was about *tangibility of abstraction*. List comprehensions make set-builder notation directly executable — the mathematical description *is* the Python code. This matters because it collapses the cognitive distance between thinking about a set and constructing it. The programmer writes what they mean, and the language executes what was written.
+
+The deeper lesson is about *declarative* versus *imperative* code. An imperative for-loop says "do this, then do that, then check the condition." A list comprehension says "give me the set of all x such that..." The comprehension is closer to mathematical description; the loop is closer to machine instruction.
+
+## Advanced Patterns
+
+```python
+from typing import Callable, Generator, TypeVar, Iterable
+from dataclasses import dataclass
+from itertools import product, permutations, combinations
+
+T = TypeVar('T')
+
+# Comprehension with early exit — using takewhile
+def first_n_matching(items: list[T], predicate: Callable[[T], bool], n: int) -> list[T]:
+    """Get first n items matching predicate — comprehension with external truncation."""
+    return [x for x in items if predicate(x)][:n]
+
+# Recursive comprehension — for tree/list flattening
+def flatten(nested: list) -> list:
+    """Flatten arbitrarily nested lists using recursive comprehension."""
+    return [x for sublist in nested for x in (flatten(sublist) if isinstance(sublist, list) else [sublist])]
+
+nested = [1, [2, [3, [4], 5], 6], [7, 8]]
+print(f"Flattened: {flatten(nested)}")  # [1, 2, 3, 4, 5, 6, 7, 8]
+
+# Zip-based parallel iteration — multiple comprehensions simultaneously
+def align_and_compare(list1: list, list2: list) -> list[tuple]:
+    """Align two lists with position, useful for diff algorithms."""
+    return [(i, a, b) for i, (a, b) in enumerate(zip(list1, list2)) if a != b]
+
+old_versions = ["1.0", "1.1", "1.2", "2.0"]
+new_versions = ["1.0", "1.1", "2.0", "2.1", "2.2"]
+diff = align_and_compare(old_versions, new_versions)
+print(f"Changes: {diff}")
+
+# Dictionary comprehension — mapping from comprehension to dict
+def word_frequency(text: str) -> dict[str, int]:
+    """Count word frequencies — dict comprehension."""
+    words = text.lower().split()
+    return {word: words.count(word) for word in set(words)}
+
+def invert_mapping(m: dict) -> dict:
+    """Invert a mapping — keys become values, values become keys."""
+    return {v: k for k, v in m.items()}
+
+# Set comprehension — unique elements satisfying condition
+def unique_sorted_squares(nums: list[int]) -> list[int]:
+    return sorted({x**2 for x in nums})
+
+# Conditional comprehension with multiple clauses
+def classify_numbers(numbers: list[int]) -> dict[str, list[int]]:
+    """Classify numbers into categories — nested comprehension to dict."""
+    return {
+        "negative": [n for n in numbers if n < 0],
+        "zero": [n for n in numbers if n == 0],
+        "positive": [n for n in numbers if n > 0],
+        "even": [n for n in numbers if n % 2 == 0],
+        "odd": [n for n in numbers if n % 2 != 0],
+    }
+
+# Generator pipeline — chaining lazy operations
+def pipeline(source: Iterable, *transforms) -> Generator:
+    """Chain generator transforms — each only computes when consumed."""
+    result = source
+    for transform in transforms:
+        result = transform(result)
+    return result
+
+numbers = range(20)
+result = list(pipeline(
+    numbers,
+    lambda xs: (x**2 for x in xs),          # Square
+    lambda xs: (x for x in xs if x % 2 == 0),  # Filter evens
+    lambda xs: (f"sqrt={x**0.5:.2f}" for x in xs)  # Format
+))
+print(f"Pipeline result: {result[:5]}")
+
+# All permutations using comprehension
+def all_permutations(items: list) -> list:
+    return [list(p) for p in permutations(items)]
+
+print(f"Permutations of [1,2,3]: {all_permutations([1,2,3])}")
+```
+
+The recursive `flatten` function demonstrates that comprehensions can be recursive: the inner comprehension `(flatten(sublist) if isinstance(sublist, list) else [sublist])` handles each element differently depending on whether it's a list or not, allowing the comprehension to drill into arbitrarily deep nesting.
+
+## Reflection Prompts
+
+- Papert argued that computation makes abstract mathematical ideas *tangible*. List comprehensions make set-builder notation directly executable. What other mathematical notations would benefit from this treatment? What concepts are currently described mathematically but not executed directly?
+- Generator expressions are lazy; list comprehensions are eager. What are the implications for correctness? When does a comprehension's eagerness hide a bug that a generator's laziness would reveal?
+- The recursive `flatten` comprehension uses `for x in (flatten(sublist) if ... else [sublist])` — a comprehension inside a comprehension. At what point does nested comprehension become unreadable, and what does this tell us about the limits of declarative style?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

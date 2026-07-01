@@ -1,0 +1,54 @@
+# Layer 1 — descriptor-protocol
+
+## Concept Framing
+The descriptor protocol is Python's mechanism for overriding what happens when you access, set, or delete an attribute on an object. Any class with `__get__`, `__set__`, or `__delete__` methods is a descriptor — and when placed as a class attribute, it controls what happens when code accesses that attribute name on instances. Property, staticmethod, classmethod, and functions are all descriptors under the hood.
+
+## Concrete Familiar Analogies
+- **A vending machine interface**: You put in money (set) and get a product (get) — the machine mediates every transaction. A descriptor mediates attribute access.
+- **An airport security check**: You approach the gate (access), but must pass through the security checkpoint (the descriptor's __get__/__set__) before reaching the airplane.
+- **A customs officer at a border**: Every person crossing must be checked. The descriptor is the officer controlling who passes and what they carry.
+
+## Key Vocabulary
+- **Descriptor**: An object with `__get__`, `__set__`, or `__delete__` that controls attribute access on an instance or class.
+- **Data descriptor**: A descriptor with both `__get__` and `__set__` (or `__delete__`). Data descriptors override instance dictionary values.
+- **Non-data descriptor**: A descriptor with only `__get__`. Instance dictionary values can override non-data descriptors.
+- **__get__**: Called when the attribute is accessed — `descriptor.__get__(instance, owner_class)`.
+- **__set__**: Called when the attribute is assigned — `descriptor.__set__(instance, value)`.
+
+## Engagement Prompt
+What does `function = lambda x: x**2; print(function.__get__)` return? Functions are non-data descriptors. When you call `obj.method()`, Python calls `obj.method.__get__(obj, type(obj))`. Try: `class A: pass; a = A(); print(type(a.__dict__))` — what does this show about how instance attributes are stored?
+
+## Brief Worked Example
+
+```python
+# A simple descriptor — validates that values are within a range
+class Range:
+    def __init__(self, min_val, max_val):
+        self.min_val = min_val
+        self.max_val = max_val
+
+    def __set__(self, instance, value):
+        if not (self.min_val <= value <= self.max_val):
+            raise ValueError(f"Must be between {self.min_val} and {self.max_val}")
+        instance.__dict__[self._attr_name] = value
+
+    def __get__(self, instance, owner):
+        if instance is None:
+            return self  # Accessed from class, not instance
+        return instance.__dict__.get(self._attr_name, 0)
+    
+    def __set_name__(self, owner, name):
+        self._attr_name = f"_{name}"
+
+class Temperature:
+    celsius = Range(-273.15, 1000)   # Can't go below absolute zero
+    fahrenheit = Range(-459.67, 1832)
+
+t = Temperature()
+t.celsius = 25
+print(t.celsius)      # 25
+# t.celsius = -300   # Raises ValueError
+```
+
+---
+*Layer 1 established: descriptor protocol, data vs non-data descriptors, __get__/__set__.*

@@ -1,0 +1,73 @@
+# Layer 2 — lambda-and-functional
+
+## How It Actually Works
+Lambda creates an anonymous function object — just like `def` creates a named function, but without binding the function to a name in the namespace. Lambda bodies are implicitly return — the expression after the colon is returned. The restriction to a single expression is a deliberate design constraint: it prevents complex logic in lambdas, encouraging clarity.
+
+`functools.reduce()` (the classic "fold" operation) applies a two-argument function cumulatively from left to right. `functools.lru_cache` memoises function results. These higher-order tools are the building blocks of functional pipelines.
+
+## Code Examples with Output
+
+```python
+from functools import reduce, lru_cache
+
+# map/filter/reduce — the classic functional triad
+numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+
+squares = list(map(lambda x: x**2, numbers))
+evens = list(filter(lambda x: x % 2 == 0, numbers))
+total = reduce(lambda a, b: a + b, numbers, 0)  # 0 is initial value
+
+print(f"Squares: {squares}")      # [1, 4, 9, 16, 25, 36, 49, 64, 81, 100]
+print(f"Evens: {evens}")          # [2, 4, 6, 8, 10]
+print(f"Sum: {total}")            # 55
+
+# lru_cache — memoisation for expensive pure functions
+@lru_cache(maxsize=None)
+def fibonacci(n):
+    if n < 2:
+        return n
+    return fibonacci(n-1) + fibonacci(n-2)
+
+# Without cache: exponential time. With cache: O(n) time.
+print(fibonacci(100))  # 354224848179261915075 — instant
+
+# Partial application — fixing some arguments
+from functools import partial
+
+def power(base, exponent):
+    return base ** exponent
+
+square = partial(power, exponent=2)
+cube = partial(power, exponent=3)
+
+print(square(5))  # 25
+print(cube(5))    # 125
+
+# all() and any() — useful functional predicates
+data = [0, 1, 2, 3, 4]
+print(all(data))  # False — because 0 is falsy
+print(any(data))  # True — because 1, 2, 3, 4 are truthy
+
+# Composing functions
+def compose(f, g):
+    return lambda x: f(g(x))
+
+abs_square = compose(abs, lambda x: x - 5)
+print(abs_square(-3))  # 8 — (|-3 - 5| = |-8| = 8)
+```
+
+## Common Patterns
+- **Lambda in sorted()**: `sorted(items, key=lambda x: x["name"])` — extract sort key.
+- **Lambda vs def**: Prefer def for complex logic; use lambda only for simple, throwaway functions.
+- **partial for configuration**: `send_email = partial(smtplib.SMTP.sendmail, smtp_conn)`.
+
+## Edge Cases
+- **Lambda scoping**: Lambdas capture variables by reference — `adders = [lambda x: x+i for i in range(3)]` all return `x+2`. Use `functools.partial(adders[i], i)` or default argument: `lambda x, i=i: x+i`.
+- **Lambdas and statement bodies**: Only expressions are allowed — no assignments, no loops, no try/except.
+
+## Reflection Prompts
+- What is the difference between `map` and `functools.reduce` in terms of what they return and their generality?
+- How does lru_cache work internally — what data structure does it use, and what is its time complexity?
+- Why does `lambda x: x+1` not need a `return` statement but an equivalent `def` would?
+---
+*Layer 2 established: reduce, lru_cache, partial, all/any, function composition, closure gotchas.*

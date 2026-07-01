@@ -1,0 +1,116 @@
+# Layer 2 — loops
+
+## The Iterator Protocol in Detail
+
+The iterator protocol is Python's mechanism for sequential access. An **iterable** is any object that can produce an iterator via `iter()`. An **iterator** is an object that can yield items sequentially via `next()`:
+
+```python
+s = "abc"
+it = iter(s)    # s is iterable; this returns an iterator
+print(next(it)) # 'a'
+print(next(it)) # 'b'
+print(next(it)) # 'c'
+print(next(it)) # StopIteration raised — iterator exhausted
+```
+
+Once an iterator is exhausted, calling `next()` raises `StopIteration`. You cannot restart it — you must call `iter()` again to get a fresh iterator.
+
+## Zeno's Resolution: Finite Algorithms for Infinite Sequences
+
+Alan Turing, in "On Computable Numbers" (1936), showed that a finite algorithm (a Turing machine) can enumerate an infinite sequence one element at a time. The algorithm halts never — it runs forever, producing outputs at each step. This is exactly what Python's generator functions do:
+
+```python
+def fibonacci():
+    """Infinite Fibonacci sequence as a Python generator."""
+    a, b = 0, 1
+    while True:
+        yield a
+        a, b = b, a + b
+
+fib = fibonacci()
+for _ in range(10):
+    print(next(fib))  # 0, 1, 1, 2, 3, 5, 8, 13, 21, 34
+```
+
+The `yield` keyword pauses the function, saving its state. Each `next()` call resumes where it left off. This is the Turing-machine model in Python: finite description, infinite output sequence.
+
+## List Comprehensions: Loop as Expression
+
+Python provides a compact notation for building lists from loops — the **list comprehension**:
+
+```python
+# Traditional loop
+squares = []
+for n in range(10):
+    squares.append(n ** 2)
+
+# List comprehension
+squares = [n ** 2 for n in range(10)]
+```
+
+List comprehensions are more Pythonic because they:
+1. Are single expressions, not statements
+2. Emphasise the transformation over the control flow
+3. Are optimised internally by CPython
+
+## `zip()`: Parallel Iteration
+
+When you need to iterate over multiple sequences simultaneously, `zip()` pairs elements:
+
+```python
+names = ["Alice", "Bob", "Carol"]
+scores = [95, 87, 92]
+
+for name, score in zip(names, scores):
+    print(f"{name}: {score}")
+
+# zip stops at the shortest sequence:
+a = [1, 2, 3, 4]
+b = ['a', 'b']
+for x, y in zip(a, b):
+    print(x, y)  # (1,'a'), (2,'b')
+```
+
+## `itertools`: Infinite Iterators
+
+Python's `itertools` module provides tools for working with iterators, including several that produce infinite sequences:
+
+```python
+import itertools
+
+# cycle() — repeat a sequence forever
+colors = itertools.cycle(["red", "green", "blue"])
+for _ in range(7):
+    print(next(colors))  # red, green, blue, red, green, blue, red
+
+# count() — infinite numeric sequence
+for i in itertools.count(start=0, step=2):
+    print(i)  # 0, 2, 4, 6... (infinite — must break manually)
+    if i >= 20:
+        break
+```
+
+## `else` on Loops: A Python Peculiarity
+
+Python allows an `else` clause on loops — executed when the loop completes normally (without `break`):
+
+```python
+def find_prime_divisor(n):
+    for d in range(2, n):
+        if n % d == 0:
+            print(f"{n} is divisible by {d}")
+            break
+    else:
+        print(f"{n} is prime")
+```
+
+The `else` fires when no `break` occurred — i.e., when the loop exhausts its sequence without finding a divisor. This pattern is common in search algorithms.
+
+## Reflection Prompts
+
+- Turing's machine can enumerate an infinite sequence because it has an infinite tape. Python generators have finite memory. How is this possible? (Hint: think about what state is saved between `yield` calls.)
+- The `else` clause on loops is often considered Python's most confusing feature. Can you make a case for it being elegant rather than confusing?
+
+---
+
+*Layer 2 established: iterator protocol internals, generators as Turing's infinite sequence resolution, list comprehensions, zip, itertools, the else clause.*

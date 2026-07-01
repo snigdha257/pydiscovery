@@ -1,0 +1,257 @@
+# Layer 3 — descriptor-protocol
+
+## Philosophical / Historical Connection
+
+In 1650, Leibniz envisioned the *calculus ratiocinator* — a symbolic system that could settle any dispute through computation. The dream was of a universal language in which every concept could be expressed as a symbol, every relationship as an operation on symbols, and every question as an equation to be solved. The descriptor protocol is Python's closest realisation of this dream: it is a systematic protocol governing how *any* attribute access is computed, replacing simple lookups with arbitrary symbolic manipulation.
+
+When you write `obj.x`, Python doesn't simply retrieve `x` from a dictionary. It invokes a protocol — a sequence of steps that can be intercepted, transformed, and redirected by implementing `__get__` and `__set__`. The lookup becomes a *computation*. Leibniz's calculus ratiocinator is not science fiction; it is the Python attribute access protocol.
+
+## Real-World Applications
+
+Descriptors are the invisible machinery that powers Python's most common constructs. Understanding them reveals how much of Python is built on the same protocol:
+
+```python
+# This is how property(),staticmethod(),classmethod() are all implemented:
+# they are descriptor classes
+
+classproperty: object = type("object")  # Hack to make classproperty work
+
+class classproperty:
+    """A descriptor that works on class attributes, like @classmethod but for any computation."""
+    
+    def __init__(self, func):
+        self.func = func
+        self.__doc__ = func.__doc__
+    
+    def __get__(self, obj, objtype=None):
+        return self.func(objtype)
+
+# Let's implement a full descriptor-based validation system
+from typing import Callable, Any, Optional
+import inspect
+
+class ValidatedField:
+    """Descriptor that validates values on assignment — the machinery behind many ORM fields."""
+    
+    def __init__(self, field_type: type, validator: Optional[Callable] = None, default=None):
+        self.field_type = field_type
+        self.validator = validator or (lambda x: True)
+        self.default = default
+        self.name: str = ""
+        self.default_factory = callable(default) and not isinstance(default, type) if default is not None else False
+    
+    def __set_name__(self, owner, name):
+        self.name = name
+    
+    def __get__(self, obj, objtype=None):
+        if obj is None:
+            return self  # Accessed on class, not instance
+        
+        if self.name not in obj.__dict__:
+            # Apply default
+            if callable(self.default) and self.default_factory:
+                obj.__dict__[self.name] = self.default()
+            else:
+                obj.__dict__[self.name] = self.default
+        
+        return obj.__dict__[self.name]
+    
+    def __set__(self, obj, value):
+        if not isinstance(value, self.field_type):
+            raise TypeError(f"{self.name}: expected {self.field_type.__name__}, got {type(value).__name__}")
+        if not self.validator(value):
+            raise ValueError(f"{self.name}: validation failed for {value!r}")
+        obj.__dict__[self.name] = value
+
+class PositiveInteger:
+    """A descriptor for positive integers — validates and converts types."""
+    
+    def __init__(self, default: int = 0):
+        self.default = default
+        self.name = ""
+    
+    def __set_name__(self, owner, name):
+        self.name = name
+    
+    def __get__(self, obj, objtype=None):
+        if obj is None:
+            return self
+        return obj.__dict__.get(self.name, self.default)
+    
+    def __set__(self, obj, value):
+        try:
+            int_value = int(value)
+        except (TypeError, ValueError):
+            raise TypeError(f"{self.name}: cannot convert {value!r} to int")
+        if int_value < 0:
+            raise ValueError(f"{self.name}: must be non-negative, got {int_value}")
+        obj.__dict__[self.name] = int_value
+
+class LazyField:
+    """A descriptor that lazily computes and caches a value on first access."""
+    
+    def __init__(self, factory: Callable):
+        self.factory = factory
+        self.name = ""
+        self._cached = False
+    
+    def __set_name__(self, owner, name):
+        self.name = name
+    
+    def __get__(self, obj, objtype=None):
+        if obj is None:
+            return self
+        
+        if not self._cached or self.name not in obj.__dict__:
+            obj.__dict__[self.name] = self.factory(obj)
+            self._cached = True
+        
+        return obj.__dict__[self.name]
+    
+    def __set__(self, obj, value):
+        obj.__dict__[self.name] = value
+        self._cached = True
+
+# Putting it together: a class that uses descriptors for validation
+class Account:
+    id = PositiveInteger()
+    balance = ValidatedField(float, validator=lambda x: x >= 0, default=0.0)
+    
+    def __init__(self, account_id: int, initial_balance: float = 0.0):
+        self.id = account_id
+        self.balance = initial_balance
+    
+    @LazyField
+    def formatted_balance(self) -> str:
+        """Lazily compute formatted balance — only when accessed."""
+        print(f"(computing formatted_balance for account {self.id})")
+        return f"${self.balance:,.2f}"
+    
+    @LazyField
+    def audit_log(self) -> list:
+        return []  # Fresh list per Account instance
+
+# Demonstration
+acc = Account(1001, 5000.0)
+print(f"Balance: {acc.balance}")
+print(f"Formatted: {acc.formatted_balance}")  # Computes
+print(f"Formatted again: {acc.formatted_balance}")  # Cached, no recompute
+acc.balance = 7500.0
+print(f"Updated: {acc.formatted_balance}")  # Still cached!
+```
+
+The key insight is that `property()`, `staticmethod()`, `classmethod`, and even `functools.cached_property` are all implemented as *descriptor classes* — objects that implement `__get__` and optionally `__set__` and `__delete__`. When you write `property(fget=...)`, you are instantiating the `property` class. The dot-access operator is not magic; it is a protocol.
+
+## Why It Matters
+
+The descriptor protocol is the deepest layer of Python's object model. Most Python programmers use descriptors daily without knowing it: every `@property`, `@staticmethod`, and `@classmethod` is a descriptor. Understanding the protocol demystifies these tools and reveals them as patterns you can implement yourself.
+
+The deeper lesson is about *indirection*. The `obj.x` expression doesn't mean "get x from obj's dictionary." It means "follow a protocol to find the meaning of x." This indirection is what makes descriptors possible — and what makes Python's object model so flexible. Every attribute access is a computation that can be intercepted and redirected.
+
+## Advanced Patterns
+
+```python
+import types
+
+# Non-data descriptor — only __get__, cannot override instance __dict__
+# property(),staticmethod(),classmethod() are all non-data descriptors
+# Data descriptor — __get__ AND __set__ (and/or __delete__)
+# These OVERRIDE instance __dict__ entries
+
+class TracingField:
+    """A data descriptor that logs all access to a field."""
+    
+    def __init__(self, name: str):
+        self.name = name
+        self._values: dict[int, Any] = {}  # instance id -> value
+    
+    def __set_name__(self, owner, name):
+        self.name = name
+    
+    def __get__(self, obj, objtype=None):
+        if obj is None:
+            return self
+        value = self._values.get(id(obj))
+        print(f"[TRACE] Reading {self.name}={value} from {obj}")
+        return value
+    
+    def __set__(self, obj, value):
+        print(f"[TRACE] Setting {self.name}={value!r} on {obj}")
+        self._values[id(obj)] = value
+    
+    def __delete__(self, obj):
+        print(f"[TRACE] Deleting {self.name} from {obj}")
+        self._values.pop(id(obj), None)
+
+# Demonstrate order of lookup: data descriptor > instance __dict__ > non-data descriptor
+class Example:
+    value = TracingField("value")
+    
+    def __init__(self, value):
+        # This goes into instance __dict__, but...
+        self.__dict__["value"] = value
+
+# e = Example(42)
+# print(e.value)  # Reading value=42 from <Example object>
+# e.value = 99    # Setting value=99 on <Example object>
+# del e.value     # Deleting value from <Example object>
+
+# The __delete__ special method — for del obj.attr
+class ImmutableField:
+    """Field that raises on assignment after first set."""
+    
+    def __init__(self):
+        self.name = ""
+        self._frozen: dict[int, bool] = {}
+    
+    def __set_name__(self, owner, name):
+        self.name = name
+    
+    def __get__(self, obj, objtype=None):
+        if obj is None:
+            return self
+        return obj.__dict__.get(self.name)
+    
+    def __set__(self, obj, value):
+        if id(obj) in self._frozen and self.name in obj.__dict__:
+            raise AttributeError(f"{self.name} is immutable after first assignment")
+        obj.__dict__[self.name] = value
+        self._frozen[id(obj)] = True
+    
+    def __delete__(self, obj):
+        raise AttributeError(f"{self.name} cannot be deleted")
+
+# Method resolution and the descriptor protocol
+# When you call obj.method(), Python calls method.__get__(obj, type(obj))
+# This returns a bound method — a method with self pre-filled
+
+class MethodDemo:
+    def instance_method(self):
+        return "instance_method called"
+    
+    @classmethod
+    def class_method(cls):
+        return f"class_method called on {cls.__name__}"
+    
+    @staticmethod
+    def static_method():
+        return "static_method called"
+
+# m = MethodDemo()
+# print(m.instance_method())          # Bound method: instance_method called
+# print(MethodDemo.instance_method(m))  # Explicit equivalent
+# print(m.class_method())             # Bound to class
+# print(MethodDemo.class_method())     # Works on both class and instance
+# print(m.static_method())            # No binding needed
+```
+
+The distinction between data descriptors and non-data descriptors is crucial for understanding attribute lookup order. A data descriptor (with `__set__` or `__delete__`) always wins over instance `__dict__` — even if the instance has already stored a value there. This is why `@property` can override what looks like an instance attribute: it is a data descriptor, and data descriptors are consulted *before* the instance dictionary.
+
+## Reflection Prompts
+
+- Leibniz's calculus ratiocinator was a vision of a universal symbolic computation system. Python's descriptor protocol is one implementation of this vision. What are the limits of the descriptor protocol as a "universal computation" for attribute access? Are there lookups it cannot intercept?
+- The lookup order for attributes is: data descriptor → instance `__dict__` → non-data descriptor → `__getattr__`. Why this specific order? What problems would arise if non-data descriptors were consulted before instance `__dict__`?
+- When does `__get__` receive `None` as the owner? What does this tell us about the distinction between accessing an attribute on a class versus an instance?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

@@ -1,0 +1,99 @@
+# Layer 3 — pandas-advanced
+
+## Philosophical / Historical Connection
+
+Claude Shannon's *A Mathematical Theory of Communication* (1948) introduced the concept of information entropy — the measure of a message's surprise. Shannon showed that the information content of an event is inversely related to its probability: the less likely something is, the more information it carries when it occurs. `groupby().agg()` across a dataset is fundamentally an entropy-exploring operation: you are partitioning your data to ask "how much does knowing this group membership reduce my uncertainty about the values in it?"
+
+Pandas' advanced operations — `merge`, `groupby`, `rolling`, `ewm` — are all instruments for extracting signal from noise, compressing redundancy, and quantifying what remains uncertain. The advanced pandas user is, whether they know it or not, conducting a statistical dialogue with their data: grouping to find structure, merging to cross-reference, windowing to track change over time. Shannon would recognise this as applied information theory.
+
+## Real-World Applications
+
+Consider a financial data science task: computing rolling risk metrics for a portfolio, then merging those metrics with sector benchmark data to produce performance attribution:
+
+```python
+import pandas as pd
+import numpy as np
+
+# Simulated price data
+rng = np.random.default_rng(42)
+dates = pd.date_range("2023-01-01", periods=252, freq="B")
+prices = pd.DataFrame(
+    {sym: 100 + rng.lognormal(0.0005, 0.015, len(dates)).cumsum()
+     for sym in ["AAPL", "MSFT", "GOOGL", "TSLA"]},
+    index=dates
+)
+
+# 1. Rolling volatility (annualised, 21-day window)
+returns = prices.pct_change().dropna()
+volatility = returns.rolling(window=21).std() * np.sqrt(252)
+
+# 2. Exponential weighted moving average of returns (span=20)
+ewma_returns = returns.ewm(span=20).mean()
+
+# 3. Signals: cross-sectional rank of volatility (higher vol = higher rank)
+vol_rank = volatility.rank(axis=1, ascending=False)
+signal = (vol_rank < 2).astype(int) - (vol_rank > 3).astype(int)  # long top-2, short bottom-2
+
+# 4. Merge with external benchmark data
+benchmark = pd.DataFrame(
+    {"date": dates, "spx_return": rng.normal(0.0004, 0.012, len(dates))}
+).set_index("date")
+merged = returns.join(benchmark, how="left")
+
+# 5. groupby: attribution by sector
+sector_map = {"AAPL": "Tech", "MSFT": "Tech", "GOOGL": "Tech", "TSLA": "Auto"}
+sector_returns = returns.rename(columns=sector_map).groupby(axis=1, level=0).sum()
+attribution = sector_returns.cumsum().describe()
+```
+
+## Why It Matters
+
+Shannon's deepest insight was that information is not a feeling — it is a measurable quantity, amenable to mathematical treatment. Pandas at the advanced level treats data not as rows and columns but as distributions: groups have means and variances that characterise them, merges connect information across distributions, and rolling windows track how distributions evolve over time. When you write `groupby().agg(["mean", "std", "min", "max"])`, you are characterising a distribution in four numbers — compressing perhaps millions of rows into a handful of descriptive statistics.
+
+Understanding this reframes what a DataFrame *is*: not a spreadsheet in memory, but a joint distribution over named random variables (the columns), indexable by row keys and column names, transformable through operations that preserve or reduce information in well-defined ways.
+
+## Advanced Patterns
+
+**Method chaining** with `pipe` for readable multi-step transforms:
+
+```python
+def add_risk_metrics(df):
+    returns = df.pct_change().dropna()
+    return df.assign(
+        volatility_20d=lambda x: returns.rolling(20).std().iloc[-1] * np.sqrt(252),
+        sharpe_ratio=lambda x: returns.mean() / returns.std() * np.sqrt(252),
+        max_drawdown=lambda x: (returns.rolling(252).apply(lambda r: r.min())).iloc[-1],
+    )
+
+# Pipeline reads top-to-bottom, left-to-right
+portfolio = (
+    prices
+    .pipe(add_risk_metrics)
+    .assign(z_score=lambda x: (x - x.mean()) / x.std())
+    .pipe(lambda df: df.sort_values("z_score", axis=1, ascending=False))
+)
+```
+
+**Custom aggregation** via `agg` with named functions:
+
+```python
+def intra_day_range(series):
+    return series.max() - series.min()
+
+summary = returns.agg({
+    "mean": "mean",
+    "std": "std",
+    "skew": lambda s: s.skew(),
+    "kurtosis": lambda s: s.kurt(),
+    "range": intra_day_range,
+}).rename(index={"mean": "avg_daily_return", "std": "volatility"})
+```
+
+## Reflection Prompts
+
+- Shannon defined information as surprise. When you compute `groupby().var()` and find a group with near-zero variance, what does that tell you about the information content of that group? Is a constant signal an information signal or an absence of one?
+- Pandas operations always produce copies or views depending on context. How does Shannon's concept of a noisy channel apply to the transformations your pipeline applies — which operations preserve information and which degrade it?
+- If a DataFrame represents a joint distribution over random variables (columns), what does a `merge` operation represent in probabilistic terms? What does a left join's null-filling of unmatched rows do to the distribution?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

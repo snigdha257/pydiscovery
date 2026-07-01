@@ -1,0 +1,62 @@
+# Layer 1 — sql-advanced
+
+## Concept Framing
+Advanced SQL covers the complex query patterns needed for real-world data work: multi-table joins, subqueries, window functions, and query optimisation. At this level, SQL becomes a powerful data transformation language — capable of expressing operations that would require significant Python code to replicate.
+
+## Concrete Familiar Analogies
+- **A library card catalogue cross-reference**: Finding all books by authors who have ever published with Publisher X — this requires joining books, authors, and publishers tables, then filtering.
+- **A tournament bracket**: Window functions can rank teams (ROW_NUMBER), show standings gaps (LAG), and running totals — like a live tournament scoreboard.
+- **A genealogical chart**: Recursive CTEs (Common Table Expressions) can query hierarchical data like organisational charts or family trees — employees who report to managers who report to other managers.
+
+## Key Vocabulary
+- **JOIN types**: INNER (only matching rows), LEFT/RIGHT (all from one side, matching from other), FULL (all rows from both), CROSS (cartesian product).
+- **Subquery**: A SELECT inside another SELECT — can appear in FROM, WHERE, or SELECT clauses.
+- **Window function**: A function operating over a window of rows relative to the current row — SUM() OVER (ORDER BY ...), RANK(), LAG(), LEAD().
+- **Common Table Expression (CTE)**: A named temporary result set defined with WITH, used to simplify complex queries.
+- **Index**: A data structure that speeds up queries on a column — the database's equivalent of a book index.
+
+## Engagement Prompt
+Create two tables: `authors(id, name)` and `books(id, title, author_id)`. Insert some data. Now write a query: for each author, show their name and the count of their books. This requires JOIN + GROUP BY. What happens if you JOIN and forget the GROUP BY — what does the result look like?
+
+## Brief Worked Example
+
+```sql
+-- Basic join
+SELECT authors.name, books.title
+FROM authors
+JOIN books ON authors.id = books.author_id;
+
+-- Left join (include authors with no books)
+SELECT authors.name, COUNT(books.id) as book_count
+FROM authors
+LEFT JOIN books ON authors.id = books.author_id
+GROUP BY authors.id, authors.name;
+
+-- Subquery in WHERE
+SELECT title FROM books
+WHERE author_id IN (
+    SELECT id FROM authors WHERE name LIKE 'A%'
+);
+
+-- Window function — running total
+SELECT
+    order_date,
+    amount,
+    SUM(amount) OVER (ORDER BY order_date) as running_total,
+    RANK() OVER (ORDER BY amount DESC) as amount_rank
+FROM orders;
+
+-- CTE (Common Table Expression)
+WITH high_value_customers AS (
+    SELECT customer_id, SUM(amount) as total
+    FROM orders
+    GROUP BY customer_id
+    HAVING SUM(amount) > 1000
+)
+SELECT customers.name, hvc.total
+FROM high_value_customers hvc
+JOIN customers ON customers.id = hvc.customer_id;
+```
+
+---
+*Layer 1 established: JOIN types, subqueries, window functions, CTEs.*

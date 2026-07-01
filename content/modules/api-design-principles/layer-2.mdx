@@ -1,0 +1,91 @@
+# Layer 2 — api-design-principles
+
+## How It Actually Works
+A well-designed API has three properties: discoverability (users can find what they need), consistency (same patterns everywhere), and robustness (handles edge cases gracefully). API design in Python leverages type hints for discoverability, naming conventions for consistency, and error handling conventions for robustness.
+
+Python's standard library conventions (like `len()`, `iter()`, `reversed()`) are discoverable because they implement well-known protocols. An API that follows existing Python conventions requires less memorisation.
+
+## Code Examples with Output
+
+```python
+from typing import Optional
+import warnings
+
+# Consistent return types — never return None without good reason
+class ApiResponse:
+    def __init__(self, data=None, error=None):
+        self.data = data
+        self.error = error
+        self._success = error is None
+    
+    @property
+    def is_ok(self):
+        return self._success
+    
+    def unwrap(self):
+        if not self._success:
+            raise ValueError(f"Cannot unwrap error: {self.error}")
+        return self.data
+
+# Deprecation warnings for API changes
+def deprecated_function():
+    warnings.warn(
+        "deprecated_function is deprecated, use new_function instead",
+        DeprecationWarning,
+        stacklevel=2
+    )
+    return "old result"
+
+# Context manager as API pattern
+class DatabaseConnection:
+    def __init__(self, url: str):
+        self.url = url
+    
+    def __enter__(self):
+        self._conn = connect(self.url)
+        return self._conn
+    
+    def __exit__(self, *args):
+        self._conn.close()
+
+# Builder pattern for complex objects
+class RequestBuilder:
+    def __init__(self):
+        self._url = None
+        self._method = "GET"
+        self._headers = {}
+        self._body = None
+    
+    def url(self, url: str):
+        self._url = url
+        return self
+    
+    def method(self, method: str):
+        self._method = method
+        return self
+    
+    def header(self, key: str, value: str):
+        self._headers[key] = value
+        return self
+    
+    def build(self):
+        return Request(self._url, self._method, self._headers, self._body)
+```
+
+## Common Patterns
+- **Result type**: Return either data or error, never partially-initialised objects.
+- **Builder/fluent API**: Method chaining for complex configuration.
+- **Context manager API**: For resource lifecycle management.
+- **Deprecation policy**: `warnings.warn()` with clear migration path.
+
+## Edge Cases
+- **API versioning**: `Accept: application/vnd.myapi.v2+json` header vs URL versioning.
+- **Breaking changes**: Adding a required parameter to a function is a breaking change; adding an optional one is not.
+- **Type annotation completeness**: Partial type hints can mislead more than no hints.
+
+## Reflection Prompts
+- How does the "builder pattern" in the RequestBuilder class relate to method chaining vs positional arguments?
+- When is a Result type better than raising exceptions, and when is the opposite true?
+- What makes an API "discoverable" in Python, and which language features support discovery?
+---
+*Layer 2 established: Result types, builder pattern, deprecation, naming conventions, discoverability.*

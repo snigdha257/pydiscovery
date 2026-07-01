@@ -1,0 +1,154 @@
+# Layer 3 — api-design-principles
+
+## Philosophical / Historical Connection
+
+In 1989, Richard Gabriel published "Worse is Better," an essay that argued, counter-intuitively, that worse software — simpler, smaller, less correct — often wins over better software in the marketplace. His central thesis was that *simplicity* is the supreme engineering virtue: an interface should be simple, consistent, and small, even if the implementation beneath it is imperfect. Gabriel was writing about the success of C and Unix against the "right" solution, MIT Lisp, and his argument has never stopped being relevant.
+
+API design is where Gabriel's insight bites hardest. Every API is a contract between a provider and consumers, and the quality of that contract determines whether the ecosystem thrives or withers. A "worse is better" API — one that is simple to learn, hard to misuse, and consistent even at the cost of completeness — will beat a "right" API that is comprehensive but complex. The question is never "what is the most correct design?" but "what design will people actually use correctly?"
+
+## Real-World Applications
+
+Consider the evolution of the GitHub API. Early versions were RESTful in principle but baroque in practice: inconsistent naming, different error formats across endpoints, poor pagination. The v3 API, despite its own imperfections, became the gold standard for public APIs precisely because it prioritised *predictability* — the same patterns everywhere, even when those patterns weren't theoretically optimal for every resource type.
+
+```python
+import requests
+from typing import Iterator, Optional
+from dataclasses import dataclass
+
+@dataclass
+class GitHubRepo:
+    name: str
+    full_name: str
+    description: Optional[str]
+    stargazers_count: int
+    language: Optional[str]
+
+def paginated_get(url: str, token: str, per_page: int = 100) -> Iterator[dict]:
+    """Demonstrates the 'list across pages' pattern common in REST APIs."""
+    headers = {"Authorization": f"token {token}", "Accept": "application/vnd.github.v3+json"}
+    params = {"per_page": per_page, "page": 1}
+    
+    while True:
+        response = requests.get(url, headers=headers, params=params)
+        response.raise_for_status()
+        items = response.json()
+        
+        if not items:
+            break
+        yield from items
+        
+        # Check for next page via Link header
+        link = response.headers.get("Link", "")
+        if 'rel="next"' not in link:
+            break
+        params["page"] += 1
+
+def fetch_user_repos(username: str, token: str) -> list[GitHubRepo]:
+    """Fetch all repos for a user, handling pagination and mapping to domain objects."""
+    url = f"https://api.github.com/users/{username}/repos"
+    return [GitHubRepo(
+        name=r["name"],
+        full_name=r["full_name"],
+        description=r.get("description"),
+        stargazers_count=r["stargazers_count"],
+        language=r.get("language"),
+    ) for r in paginated_get(url, token)]
+```
+
+The key design principle here is *consistency of shape*: all list endpoints behave the same way. Pagination, error formats, field names — identical across hundreds of endpoints. This is Gabriel's simplicity principle applied: not "design the perfect endpoint for each resource" but "design one pattern and apply it everywhere."
+
+## Why It Matters
+
+An API is a promise. The provider is saying: "if you send me messages in this format, I will respond in this format, and I will not change these contracts without warning." This promise is the foundation of all integration. When it's broken — when an endpoint silently changes response format, or a required field appears without notice — the consumer's code breaks in ways that are expensive to diagnose and fix.
+
+Good API design therefore has an ethical dimension: you are making commitments to people you may never meet, whose code must continue to work long after you've moved on to other projects. Versioning strategies, deprecation policies, and backward-compatibility guarantees are not merely technical decisions — they are acts of professional responsibility.
+
+## Advanced Patterns
+
+```python
+from enum import Enum
+from typing import Union, Optional, Any
+from dataclasses import dataclass, field
+import hashlib
+import time
+
+class APIVersion(Enum):
+    V1 = "v1"
+    V2 = "v2"
+
+class ErrorCode(Enum):
+    VALIDATION_ERROR = "validation_error"
+    NOT_FOUND = "not_found"
+    RATE_LIMITED = "rate_limited"
+    INTERNAL_ERROR = "internal_error"
+
+@dataclass
+class APIError:
+    code: ErrorCode
+    message: str
+    details: Optional[dict] = None
+    request_id: Optional[str] = None
+
+    def to_dict(self) -> dict:
+        result = {"error": {"code": self.code.value, "message": self.message}}
+        if self.details:
+            result["error"]["details"] = self.details
+        if self.request_id:
+            result["error"]["request_id"] = self.request_id
+        return result
+
+class APIVersioner:
+    """Demonstrates the 'x-api-version' header pattern for backward-compatible versioning."""
+    
+    ROUTES = {
+        (APIVersion.V1, "GET", "/users"): "handle_v1_users",
+        (APIVersion.V2, "GET", "/users"): "handle_v2_users",
+        (APIVersion.V2, "GET", "/users/{id}"): "handle_v2_user_by_id",
+    }
+    
+    def dispatch(self, version: APIVersion, method: str, path: str, **kwargs) -> Any:
+        route_key = (version, method.upper(), path)
+        handler_name = self.ROUTES.get(route_key)
+        
+        if handler_name is None:
+            # Fallback: try to find a less specific handler
+            generic = (version, method.upper(), path.split("/")[1] if "/" in path else path)
+            handler_name = self.ROUTES.get(generic)
+            if handler_name is None:
+                raise APIError(
+                    code=ErrorCode.NOT_FOUND,
+                    message=f"No handler for {method} {path} in {version.value}"
+                )
+        
+        handler = getattr(self, handler_name)
+        return handler(**kwargs)
+    
+    def handle_v1_users(self, **kwargs) -> dict:
+        # V1: return a flat list of user IDs
+        return {"user_ids": [1, 2, 3]}
+    
+    def handle_v2_users(self, **kwargs) -> dict:
+        # V2: richer response shape
+        return {
+            "data": [
+                {"id": 1, "name": "Alice", "email": "alice@example.com"},
+                {"id": 2, "name": "Bob", "email": "bob@example.com"},
+                {"id": 3, "name": "Carol", "email": "carol@example.com"},
+            ],
+            "meta": {"count": 3}
+        }
+    
+    def handle_v2_user_by_id(self, id: int, **kwargs) -> dict:
+        return {"id": id, "name": "Example User", "created_at": "2024-01-01T00:00:00Z"}
+```
+
+API versioning is one of the hardest problems in API design. The two dominant strategies — URL versioning (`/v2/users`) and header versioning (`X-API-Version: v2`) — each carry trade-offs. URL versioning is simpler to test and debug; header versioning keeps URLs clean. Both are defensible; the important thing is *having a strategy* before you need it.
+
+## Reflection Prompts
+
+- Gabriel argued that C's success over "better" Lisp was partly because C's simplicity made it *portable* and *implementable everywhere*. How does this apply to API design? Is a simple, inconsistent API ever better than a complex, consistent one?
+- The concept of "wide" versus "deep" APIs (few endpoints with rich behaviour vs. many endpoints with specific behaviour) reflects a philosophical tension between simplicity and expressiveness. Which approach does GraphQL take, and what are its consequences?
+- When is it ethical to break a published API contract? What responsibilities do API providers have to consumers who built on older versions?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

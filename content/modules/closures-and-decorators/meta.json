@@ -1,0 +1,40 @@
+{
+  "moduleId": "closures-and-decorators",
+  "tier": 1,
+  "title": "Closures and Decorators — Functions That Remember",
+  "philosophyAnchor": {
+    "thinker": "Lev Vygotsky",
+    "work": "Mind in Society",
+    "year": 1978,
+    "connection": "Closures carry their lexical environment with them — exactly as Vygotsky described internalisation: cultural tools become part of the mind's working context.",
+    "layerIntroduced": "layer2"
+  },
+  "bloomLevels": [
+    2,
+    3,
+    4
+  ],
+  "vygotskyZone": {
+    "min": 1,
+    "max": 3
+  },
+  "prerequisiteModules": [
+    "functions-and-scope"
+  ],
+  "estimatedDurationMinutes": {
+    "layer1": 35,
+    "layer2": 50,
+    "layer3": 75
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Closure as a mechanism for maintaining state in stateless functions",
+    "feynman": "Decorators as renaming operations that add precision to functions",
+    "darwin": "Layers of adaptation: how outer scopes preserve inner function environments"
+  },
+  "socraticQuestions": [
+    "What persists inside a closure after the enclosing function has returned?",
+    "How does a decorator change a function without changing its behaviour?",
+    "Why does a closure formed in a loop behave differently than you might expect?"
+  ]
+}

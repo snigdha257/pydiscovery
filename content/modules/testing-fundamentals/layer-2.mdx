@@ -1,0 +1,72 @@
+# Layer 2 — testing-fundamentals
+
+## How It Actually Works
+unittest organises tests into classes inheriting from `unittest.TestCase`. Each test method (prefixed with `test_`) runs in isolation. setUp() and tearDown() run before and after each test method. Test discovery finds tests by convention: `python -m unittest discover` searches for `test*.py` files. Assertions in unittest return errors with useful diffs when comparing large values.
+
+The fundamental principle is: one test = one assertion concept. A test that checks multiple things is hard to diagnose when it fails. A test that only checks one thing fails precisely where something broke.
+
+## Code Examples with Output
+
+```python
+import unittest
+
+class TestArithmetic(unittest.TestCase):
+    
+    @classmethod
+    def setUpClass(cls):
+        print("Running test class setup")
+    
+    def setUp(self):
+        self.x = 10
+        self.y = 3
+    
+    def tearDown(self):
+        pass  # Cleanup if needed
+
+    def test_addition(self):
+        self.assertEqual(self.x + self.y, 13)
+        self.assertTrue(self.x + self.y == 13)
+    
+    def test_division(self):
+        with self.assertRaises(ZeroDivisionError):
+            1 / 0
+    
+    def test_money_precision(self):
+        # Demonstrating float comparison
+        a = 0.1 + 0.2
+        b = 0.3
+        self.assertAlmostEqual(a, b, places=10)
+        # NOT: self.assertEqual(a, b) — fails due to IEEE 754
+    
+    def test_list_operations(self):
+        items = [1, 2, 3]
+        items.append(4)
+        self.assertIn(4, items)
+        self.assertEqual(len(items), 4)
+        self.assertEqual(items[-1], 4)
+
+# Running tests
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
+
+# Command line:
+# python -m unittest test_module.TestArithmetic -v
+# python -m unittest discover -s tests -p "test_*.py" -v
+```
+
+## Common Patterns
+- **SubTest (Python 3.4+)**: `with self.subTest(i=i):` — continue testing even if one subtest fails.
+- **skip decorator**: `@unittest.skip("reason")` skips a test; `@unittest.skipIf(condition, "reason")` conditionally skips.
+- **assertRaises as context manager**: `with self.assertRaises(ValueError):` — catches the expected exception.
+
+## Edge Cases
+- **setUp/tearDown vs setUpClass/tearDownClass**: Instance method vs class method, different scoping.
+- **Test isolation**: Tests must not share mutable state — each test should set up its own fixtures.
+- **Assertion vs raise**: Use `assertEqual`, `assertTrue` rather than bare `assert` for better error messages.
+
+## Reflection Prompts
+- Why might setUp be called multiple times for the same test class? When does tearDown run if setUp raises an exception?
+- What is the difference between assertEqual and assertIs — and when does the distinction matter?
+- How does subTest help when testing a function across many inputs?
+---
+*Layer 2 established: unittest framework, setUp/tearDown, assert methods, subTest, test discovery.*

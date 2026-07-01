@@ -1,0 +1,175 @@
+# Layer 2 — pandas-intro
+
+## How It Actually Works
+
+Layer 1 covered DataFrame creation, boolean indexing, groupby, and adding calculated columns. Layer 2 goes deeper into the internals: how the Index works as an immutable array, the difference between `loc` and `iloc` and why it matters, and how pandas handles missing data as a first-class concept rather than an afterthought.
+
+**Index objects**: A pandas Index (`pd.Index`) is an immutable array of labels — analogous to a NumPy array but specialised for axis labels. Index objects support set operations (`index1.intersection(index2)`), are hashable (usable as dict keys), and are shared by Series and DataFrame rows/columns. When you select rows, pandas uses the index to locate them — not integer position.
+
+**loc vs iloc**: `loc` selects by *label* (the actual index values). `iloc` selects by *integer position* (0, 1, 2, ...). This distinction matters when the index is non-monotonic (e.g., string labels or dates). `loc` raises `KeyError` if a label is missing; `iloc` raises `IndexError` if the position is out of bounds.
+
+**Missing data**: pandas uses `np.nan` (Not a Number, a IEEE 754 floating-point sentinel) to represent missing numerical data, and `None` or `pd.NA` for missing in object or nullable integer columns. Operations on NaN propagate (adding NaN to anything is NaN), so pandas provides `df.isna()`, `df.fillna()`, `df.dropna()`, and `df.interpolate()` for explicit missing-data handling.
+
+## Code Examples with Output
+
+```python
+import pandas as pd
+import numpy as np
+
+# --- Example 1: Index as an immutable array ---
+df = pd.DataFrame(
+    {"name": ["Alice", "Bob", "Carol"], "score": [95, 87, 92]},
+    index=["A", "B", "C"]
+)
+print(f"Index: {df.index.tolist()}")     # ['A', 'B', 'C']
+print(f"Index type: {type(df.index)}")   # <class 'pandas.core.indexes.base.Index'>
+
+# Index set operations
+i1 = pd.Index([1, 2, 3, 4])
+i2 = pd.Index([3, 4, 5, 6])
+print(f"Intersection: {i1.intersection(i2).tolist()}")  # [3, 4]
+print(f"Union:        {i1.union(i2).tolist()}")         # [1, 2, 3, 4, 5, 6]
+
+# The index is immutable — df.index[0] = "X" raises TypeError
+
+# --- Example 2: loc vs iloc — when the difference matters ---
+df = pd.DataFrame(
+    {"val": [10, 20, 30, 40, 50]},
+    index=["row1", "row2", "row3", "row4", "row5"]
+)
+print("DataFrame:")
+print(df)
+
+# loc: select by label
+print("\ndf.loc['row2':'row4']:")  # Slicing INCLUDES both endpoints in loc!
+print(df.loc["row2":"row4"])
+#       val
+# row2   20
+# row3   30
+# row4   40
+
+# iloc: select by integer position
+print("\ndf.iloc[1:4]:")  # Slicing EXCLUDES the stop in iloc (normal Python)
+print(df.iloc[1:4])
+#        val
+# row2   20
+# row3   30
+# row4   40
+
+# Mixing: df.loc[1:4] on a string index raises TypeError
+# df.iloc['row1'] raises TypeError
+
+# --- Example 3: Missing data handling ---
+df = pd.DataFrame({
+    "name": ["Alice", "Bob", "Carol", "Dave"],
+    "math": [95, 87, None, 92],
+    "physics": [88, None, 91, 79]
+})
+print("Original:")
+print(df)
+
+# isna() — boolean mask of missing values
+print("\nMissing cells:")
+print(df.isna())
+#     name   math  physics
+# 0  False  False    False
+# 1  False  False     True
+# 2  False   True    False
+# 3  False  False    False
+
+# fillna — fill with a value
+df_filled = df.copy()
+df_filled["math"] = df_filled["math"].fillna(df_filled["math"].mean())
+print(f"\nMath filled with mean ({df['math'].mean():.1f}):")
+print(df_filled)
+
+# dropna — drop rows with any missing values
+print("\nDrop rows with any NaN:")
+print(df.dropna())
+
+# interpolate — fill based on neighbouring values
+df_ts = pd.DataFrame({"t": [0, 1, 2, 3, 4], "value": [10, None, None, 40, 50]})
+df_ts["value"] = df_ts["value"].interpolate(method="linear")
+print("\nLinear interpolation:")
+print(df_ts)
+#      t  value
+# 0    0    10.0
+# 1    1    20.0  ← linearly interpolated
+# 2    2    30.0  ← linearly interpolated
+# 3    3    40.0
+# 4    4    50.0
+
+# --- Example 4: Chained operations and the copy/view issue ---
+df = pd.DataFrame({"a": [1, 2, 3], "b": [4, 5, 6]})
+
+# Copy-on-write (Python 3.12+ default): writes to a view now create copies
+# In older pandas: df2 = df[df.a > 1]; df2["c"] = 99 — df might or might not be modified
+# Safer pattern: always use .copy()
+df2 = df[df.a > 1].copy()
+df2["c"] = 99
+print("Original df (unmodified):")
+print(df)
+print("df2 (modified):")
+print(df2)
+```
+
+**Output:**
+```
+DataFrame:
+       val
+row1   10
+row2   20
+row3   30
+row4   40
+row5   50
+
+df.loc['row2':'row4']:
+       val
+row2   20
+row3   30
+row4   40
+
+df.iloc[1:4]:
+       val
+row2   20
+row3   30
+row4   40
+
+Original:
+    name  math  physics
+0  Alice  95.0     88.0
+1    Bob  87.0     NaN
+2  Carol   NaN     91.0
+3   Dave  92.0     79.0
+
+Missing cells:
+    name   math  physics
+0  False  False    False
+1  False  False     True
+2  False  False    False
+3  False  False    False
+```
+
+## Common Patterns
+
+**Pattern 1: reset_index after groupby**
+`groupby("dept")["salary"].mean().reset_index()` turns the group keys (which become the index by default) back into a column — useful for further DataFrame operations.
+
+**Pattern 2: rename and axis specification**
+`df.rename(columns={"old": "new"}, index={"r1": "row1"})` provides a label-mapping interface without creating a new column/index array manually.
+
+**Pattern 3: nlargest / nsmallest**
+`df.nlargest(5, "score")` is more readable and often faster than `df.sort_values("score", ascending=False).head(5)` for getting top-k rows.
+
+## Edge Cases
+
+- **String index and integer loc**: `df.loc[0]` on a DataFrame with a string index raises `KeyError`. Use `df.iloc[0]` for integer position access.
+- **NaN as index value**: A NaN value in an index is valid but problematic for lookups — `df.loc[np.nan]` must match `np.nan` exactly, but `np.nan == np.nan` is `False`. Use `df.index.isna()` for NaN detection.
+- **Multi-index and groupby level**: When a DataFrame has a MultiIndex, `groupby(level=0)` groups by the first level. The result retains the MultiIndex structure.
+- **String `nan` vs NaN**: A string `"nan"` in a numeric column is parsed as `NaN` by default. If you need to preserve it as a string, parse with `dtype=str` or use `keep_default_na=False`.
+
+## Reflection Prompts
+
+1. You call `df.loc["row2"]` and get a `KeyError` even though the row clearly exists when you print the DataFrame. What does this tell you about the index? How do you diagnose it?
+2. What is the difference between `df.dropna()` and `df.fillna(0)` in terms of what information they preserve or discard?
+3. You compute the mean of a column that contains `np.nan`. The result is `NaN`. Why is this the correct behaviour mathematically, and what parameter would you pass to get the mean of non-missing values instead?

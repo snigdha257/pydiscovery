@@ -1,0 +1,88 @@
+# Layer 2 — context-managers
+
+## How It Actually Works
+A context manager is an object implementing `__enter__` and `__exit__`. When Python executes `with obj:`, it calls `obj.__enter__()` and binds the result to `as target` if specified. Then the body executes. On exit (normal or exceptional), Python calls `obj.__exit__(exc_type, exc_val, exc_tb)`. If `__exit__` returns True, the exception is suppressed; otherwise it propagates.
+
+`contextlib.contextmanager` turns a generator function into a context manager: the generator yields once (that's the `with` block's entry point), and the code after yield runs in `__exit__`. If an exception occurs, it's raised at the yield point, allowing try/finally in the generator.
+
+## Code Examples with Output
+
+```python
+import contextlib
+
+# Manual implementation
+class LogContext:
+    def __enter__(self):
+        print("Starting operation")
+        return self  # Bound to 'as' clause
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        if exc_type:
+            print(f"Exception: {exc_val}")
+            return False  # Don't suppress
+        print("Operation completed")
+        return False
+
+with LogContext() as ctx:
+    print("Doing work")
+# Output: Starting operation, Doing work, Operation completed
+
+# contextlib.contextmanager
+@contextlib.contextmanager
+def managed_resource(name):
+    print(f"Acquiring {name}")
+    resource = {"name": name, "data": []}
+    try:
+        yield resource
+    finally:
+        print(f"Releasing {name}")
+
+with managed_resource("database") as res:
+    res["data"].append("result")
+    print(f"Using {res}")
+# Acquiring database, Using {'name': ..., 'data': [...]}, Releasing database
+
+# Suppressing exceptions
+class AtomicFile:
+    def __init__(self, path):
+        self.path = path
+        self.tmp_path = path + ".tmp"
+    
+    def __enter__(self):
+        self._orig = open(self.path, "rb").read() if exists else None
+        self._f = open(self.tmp_path, "wb")
+        return self._f
+    
+    def __exit__(self, *args):
+        self._f.close()
+        if args[0] is None:  # No exception
+            import os
+            os.replace(self.tmp_path, self.path)
+        else:
+            print(f"Error during write, rolling back")
+
+# redirect_stdout context manager
+import io
+from contextlib import redirect_stdout
+
+f = io.StringIO()
+with redirect_stdout(f):
+    print("Captured!")
+print(f.getvalue())  # "Captured!\n"
+```
+
+## Common Patterns
+- **Context manager as a factory**: `__enter__` returns `self`, `__exit__` finalises.
+- **Generator-based with try/finally**: Always wrap yield in try/finally to ensure cleanup runs.
+- **multiple context managers**: `with A() as a, B() as b:` or `from contextlib import ExitStack`.
+
+## Edge Cases
+- **__exit__ return value**: Returning True suppresses the exception — rarely what you want.
+- **Generator-based context manager raising at yield**: The exception propagates through `yield` into the `with` block.
+- **Nesting context managers**: `exitstack.enter_context()` for dynamic nesting.
+
+## Reflection Prompts
+- What happens if `__exit__` raises an exception? How does this interact with the original exception?
+- How does `contextlib.closing()` work — what does it implement, and when is it useful for arbitrary objects?
+- When would you choose a class-based context manager over a generator-based one?
+---
+*Layer 2 established: __enter__/__exit__, contextlib.contextmanager, suppress semantics, ExitStack.*

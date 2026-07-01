@@ -1,0 +1,40 @@
+{
+  "moduleId": "dicts-and-sets",
+  "tier": 1,
+  "title": "Dictionaries and Sets — Mapping, Membership, and the Structure of Lookup",
+  "philosophyAnchor": {
+    "thinker": "Jean-Francois Champollion",
+    "work": "Decipherment of Egyptian Hieroglyphs",
+    "year": 1822,
+    "connection": "Champollion's breakthrough was establishing a mapping: each hieroglyph (key) corresponded to a Greek word (value). Without that key-value correspondence, the Rosetta Stone was unreadable. Python's dict does exactly this — a mapping from keys to values that makes arbitrary lookup possible.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [
+    1,
+    2,
+    3
+  ],
+  "vygotskyZone": {
+    "min": 1,
+    "max": 3
+  },
+  "prerequisiteModules": [
+    "python-basics"
+  ],
+  "estimatedDurationMinutes": {
+    "layer1": 25,
+    "layer2": 40,
+    "layer3": 60
+  },
+  "spacedReviewTriggerDays": 10,
+  "themeVariants": {
+    "turing": "Dictionary lookup as a state machine transition: key in, value out",
+    "feynman": "Building a phone book from scratch: why alphabetising makes finding things fast",
+    "darwin": "Sets as species classification: an element either belongs or it doesn't"
+  },
+  "socraticQuestions": [
+    "What is the fastest way to find a word in a 1000-page dictionary? Why does that method work? How does Python's dict implement the equivalent?",
+    "Sets enforce uniqueness. What would a 'multiset' look like? What problems does it solve that regular sets can't?",
+    "Champollion needed both the hieroglyph AND the Greek text to decode the stone. What is the equivalent 'both pieces' needed to understand a dict's internal structure?"
+  ]
+}

@@ -1,0 +1,119 @@
+# Layer 3 — variables-and-types
+
+## The Philosophy of Names
+
+A variable name in Python is not a label stuck to a box. It is a **reference** in a dictionary — a mapping from string to object. This design choice has profound implications:
+
+1. **Names have no fixed type** — `x` can bind to any object
+2. **Names have no fixed size** — the object determines memory, not the name
+3. **Names can be reassigned** — rebinding `x` doesn't touch the old object
+
+This is why Python is called a **dynamically typed** language: type constraints apply to objects, not to names. The constraint is enforced at *runtime* — if you try to add a string to an integer, Python raises `TypeError` when the operation is attempted.
+
+## Identity vs. Equality: The Foundation of Debugging
+
+Most Python bugs involving variables come from conflating identity (`is`) with equality (`==`):
+
+```python
+# Bug: using 'is' for value comparison
+if response is "yes":   # WRONG — compares identity, not meaning
+    do_something()
+
+if response == "yes":   # CORRECT — compares values
+    do_something()
+
+# The right use of 'is': checking singletons
+if result is None:
+    return  # None is a singleton — 'is' is correct here
+```
+
+This matters especially with mutable objects and collections:
+
+```python
+# A common beginner mistake
+a = [1, 2, 3]
+b = [1, 2, 3]
+
+print(a == b)  # True — same values
+print(a is b)  # False — different objects in memory
+
+# For tuples of immutable values, Python may optimise to reuse the object
+a = (1, 2, 3)
+b = (1, 2, 3)
+print(a is b)  # Implementation-dependent — do NOT rely on this
+```
+
+## Reassignment and the Binding Model
+
+When you "change" a variable, you never change an object — you rebind the name to a new object:
+
+```python
+x = 10
+x = x + 1  # Read x (gets 10), compute 10+1 (creates new int 11), rebind x to 11
+```
+
+This is **pure reassignment** — no mutable state is modified. The original `int` object `10` is unchanged; a new `int` object `11` is created and `x` is redirected to point to it.
+
+This is in contrast to mutable objects:
+
+```python
+lst = [1, 2, 3]
+lst.append(4)  # NO rebinding — modifies the existing list object in-place
+print(lst)     # [1, 2, 3, 4]
+```
+
+Understanding this distinction is essential for reasoning about Python's execution model.
+
+## Python's Name Resolution: LEGB
+
+Python resolves names using the **LEGB rule**:
+
+```
+L — Local (inside current function)
+E — Enclosing (in outer functions, for closures)
+G — Global (module level)
+B — Built-in (Python's built-in namespace: len, print, range, etc.)
+```
+
+```python
+x = "global"
+
+def outer():
+    x = "enclosing"
+    def inner():
+        x = "local"  # Creates a new local binding
+        print(x)     # 'local' — found in L first
+    inner()
+    print(x)         # 'enclosing' — found in E
+
+outer()
+print(x)             # 'global' — G is unaffected
+```
+
+This is name *binding*, not variable *scope* in the C sense — Python's model is simpler: names are bound to objects, and the lookup finds the first binding in the LEGB chain.
+
+## Mutability as a Design Choice
+
+When you design a function that accepts a mutable argument, you must decide:
+
+```python
+# Modifies in place — caller sees their list changed
+def add_item_bad(items, item):
+    items.append(item)  # Side effect: mutates caller's list
+
+# Returns a new list — caller keeps their original
+def add_item_good(items, item):
+    return items + [item]
+```
+
+The Zen says "explicit is better than implicit" — a function that mutates its argument should signal this in its name or documentation. Python's standard library follows this: `list.sort()` sorts in place, `sorted(list)` returns a new list.
+
+## Reflection Prompts
+
+- A colleague writes `if user_input is "quit":`. What is the bug and how do you explain it without being condescending?
+- Python has no `const` keyword (immutability is enforced by object type, not name). Is this a design flaw or a design choice? What are the arguments on each side?
+- Frege's distinction between Sinn and Bedeutung is 130 years old and predates computers. What does this tell us about the longevity of good conceptual frameworks?
+
+---
+
+*Layer 3 established: the philosophical implications of dynamic binding, identity vs. equality as a debugging discipline, LEGB name resolution, mutability as a design choice in APIs.*

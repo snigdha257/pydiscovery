@@ -1,0 +1,68 @@
+# Layer 1 — api-clients
+
+## Concept Framing
+An API client is a library that handles the details of communicating with a remote service on your behalf. It abstracts HTTP requests, authentication, error handling, and response parsing into a clean, local-looking interface. The goal is to make interacting with a remote API feel as natural as calling a local function.
+
+## Concrete Familiar Analogies
+- **A travel agent**: Rather than booking flights, hotels, and rental cars directly with each provider, you tell a travel agent what you want and they handle all the communication. An API client is a programmatic travel agent.
+- **A telephone operator in the early days**: They connected your call (request) to the right recipient (endpoint), handling the routing, authentication, and timing.
+- **A translator at a diplomatic meeting**: The API is the foreign language; the client translates your request into that language and translates the response back.
+
+## Key Vocabulary
+- **HTTP method**: The verb in a request — GET (retrieve), POST (create), PUT (replace), DELETE (remove).
+- **Endpoint**: A specific URL path at which a particular API resource can be accessed.
+- **Authentication**: The mechanism for proving to the API that you are who you claim to be — API keys, OAuth tokens, JWT.
+- **Rate limiting**: The restriction on how many requests a client can make in a given time period.
+- **Response parsing**: Converting the raw bytes of an HTTP response body into useful Python objects (usually JSON or XML).
+
+## Engagement Prompt
+Using the `requests` library (`pip install requests`), try:
+
+```python
+import requests
+r = requests.get("https://httpbin.org/get")
+print(r.status_code)
+print(r.json())
+```
+
+What does the response look like? Now try `requests.post("https://httpbin.org/post", json={"key": "value"})` — how is the POST body sent? What headers does it set automatically?
+
+## Brief Worked Example
+
+```python
+import requests
+
+# Simple GET request
+response = requests.get("https://httpbin.org/get")
+print(response.status_code)  # 200
+print(response.json())       # Parsed JSON body
+
+# Request with query parameters
+response = requests.get(
+    "https://httpbin.org/get",
+    params={"search": "python", "page": 1}
+)
+print(response.url)  # URL with encoded parameters
+
+# POST with JSON body
+response = requests.post(
+    "https://httpbin.org/post",
+    json={"username": "alice", "password": "secret123"}
+)
+print(response.json()["json"])  # {'username': 'alice', ...}
+
+# Handling errors gracefully
+def fetch_user(user_id):
+    response = requests.get(f"https://api.example.com/users/{user_id}")
+    if response.status_code == 404:
+        return None
+    response.raise_for_status()  # Raise for other bad responses
+    return response.json()
+
+# Timeout — don't wait forever
+response = requests.get("https://httpbin.org/delay/5", timeout=2)
+# Raises ReadTimeout after 2 seconds
+```
+
+---
+*Layer 1 established: requests library, GET/POST, JSON payloads, error handling, timeouts.*

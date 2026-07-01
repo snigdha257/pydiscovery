@@ -1,0 +1,40 @@
+{
+  "moduleId": "oop-introduction",
+  "tier": 1,
+  "title": "Object-Oriented Programming — Objects as Models of Thought",
+  "philosophyAnchor": {
+    "thinker": "Jean Piaget",
+    "work": "The Origins of Intelligence in Children",
+    "year": 1952,
+    "connection": "Piaget's concept of schema — organised patterns of behaviour — maps directly to objects: they encapsulate state and action into a coherent structure.",
+    "layerIntroduced": "layer2"
+  },
+  "bloomLevels": [
+    2,
+    3,
+    4
+  ],
+  "vygotskyZone": {
+    "min": 1,
+    "max": 3
+  },
+  "prerequisiteModules": [
+    "functions-and-scope"
+  ],
+  "estimatedDurationMinutes": {
+    "layer1": 40,
+    "layer2": 60,
+    "layer3": 90
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Objects as state machines with deterministic transitions",
+    "feynman": "Class as a 'story' that explains a category of things",
+    "darwin": "Inheritance as species specialisation"
+  },
+  "socraticQuestions": [
+    "What does it mean to say an object 'knows things' and 'does things'?",
+    "How is a class different from an object?",
+    "Why might two objects of the same class behave differently?"
+  ]
+}

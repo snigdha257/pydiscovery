@@ -1,0 +1,41 @@
+{
+  "moduleId": "debugging-and-profiling",
+  "tier": 4,
+  "title": "Debugging and Profiling: The Epistemology of Software",
+  "philosophyAnchor": {
+    "thinker": "Richard Feynman",
+    "work": "Surely You're Joking, Mr. Feynman!",
+    "year": 1985,
+    "connection": "Feynman's approach to physics was relentlessly empirical: he trusted measurement over theory, experiment over intuition. Debugging is the same discipline applied to code — a process of forming hypotheses about why a program misbehaves, then constructing experiments (test cases, print statements, profilers) to distinguish fact from intuition. Both Feynman and the debugger ask: 'What is the machine actually doing, not what do I think it's doing?'",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [
+    2,
+    3,
+    4,
+    5
+  ],
+  "vygotskyZone": {
+    "min": 3,
+    "max": 5
+  },
+  "prerequisiteModules": [
+    "error-handling"
+  ],
+  "estimatedDurationMinutes": {
+    "layer1": 30,
+    "layer2": 50,
+    "layer3": 75
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Debugging as reverse computation — following the execution trace backward from a known bad state to find the first bad transition.",
+    "feynman": "Cargo cult debugging: why adding prints sometimes 'fixes' bugs without fixing them, and how to design experiments that actually test hypotheses.",
+    "darwin": "Profiling as natural selection: finding which functions consume the most resources is like identifying which traits use the most energy."
+  },
+  "socraticQuestions": [
+    "What is the Heisenberg uncertainty principle of debugging — the idea that the act of observation changes the behaviour of what you're observing?",
+    "Why is binary search such a powerful debugging strategy, and how does it map to the git bisect workflow?",
+    "What is the difference between profiling (where is time spent?) and tracing (what happened in what order?)?"
+  ]
+}

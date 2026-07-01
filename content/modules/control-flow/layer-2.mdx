@@ -1,0 +1,63 @@
+# Layer 2 — control-flow
+
+## How It Actually Works
+Python executes code from top to bottom, but `if`, `elif`, and `else` create branches — different paths through the code based on condition evaluation. Conditions are expressions that Python evaluates in a boolean context: `0`, `""`, `[]`, `None`, and anything else that is "falsy" evaluates to False; everything else is True. The first True condition's block executes; if none are True, the `else` block (if present) runs.
+
+The `match` statement (Python 3.10+) extends this: it matches a subject expression against a sequence of patterns, where each pattern can be a literal, a type, a sequence, a mapping, or a combination thereof.
+
+## Code Examples with Output
+
+```python
+# Match statement (Python 3.10+) — structural pattern matching
+def http_status(status):
+    match status:
+        case 200: return "OK"
+        case 404: return "Not Found"
+        case 500: return "Server Error"
+        case n if n >= 400 and n < 600:
+            return f"HTTP error: {n}"
+        case _: return "Unknown status"
+
+print(http_status(200))    # OK
+print(http_status(418))    # HTTP error: 418
+print(http_status(999))    # Unknown status
+
+# Nested conditions with short-circuit evaluation
+def safe_divide(a, b):
+    if not isinstance(a, (int, float)) or not isinstance(b, (int, float)):
+        return "Not numeric"  # Early return
+    if b == 0:
+        return "Division by zero"
+    return a / b
+
+# Conditional expression (ternary)
+age = 25
+category = "adult" if age >= 18 else "minor"
+print(category)  # adult
+
+# Truthiness — these are all falsy
+print(bool(None))    # False
+print(bool([]))      # False
+print(bool(""))      # False
+print(bool(0))       # False
+print(bool({}))      # False
+print(bool(()))      # False
+```
+
+## Common Patterns
+- **Early return**: Check the failure condition first and return immediately, reducing nesting.
+- **Cascading checks**: Most specific conditions first; general conditions (else) last.
+- **Truthiness checks**: Use `if items:` instead of `if len(items) > 0:` — more Pythonic and handles all falsy cases.
+- **Multiple comparisons**: `3 < x < 10` is more readable than `3 < x and x < 10`.
+
+## Edge Cases
+- **Assignment expressions (:=)** in conditions: `if (n := len(items)) > 10:` assigns and tests in one expression.
+- **Empty else/elif**: Valid — can have `if condition: pass` or `elif condition: pass`.
+- **Ternary misuse**: Nesting ternaries makes code hard to read — avoid more than one level.
+
+## Reflection Prompts
+- What is the output of `print(1 if False else 2 if False else 3)`? Why?
+- Can you think of a scenario where a condition evaluates to neither True nor False?
+- What happens when you use a list as a condition in `if my_list:` vs `if my_list != []`?
+---
+*Layer 2 established: match statement, short-circuit, truthiness, ternary, cascading checks.*

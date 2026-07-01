@@ -1,0 +1,37 @@
+/* ============================================================
+   Theme: Agora
+   Inspiration: Mediterranean sunlight on limestone
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Lato:wght@300;400;700&family=Space+Mono:wght@400;700&display=swap');
+
+[data-theme="agora"] {
+  /* Surfaces */
+  --color-surface:        #F7F3E9;
+  --color-surface-elevated: #EEEAE0;
+
+  /* Text */
+  --color-text-primary:   #1C1C1C;
+  --color-text-secondary: #6B6B6B;
+
+  /* Accents */
+  --color-accent:         #2E5FA3;
+  --color-accent-muted:   rgba(46, 95, 163, 0.12);
+  --color-success:        #4A7C59;
+  --color-warning:        #C1440E;
+  --color-error:          #8B2500;
+
+  /* Code */
+  --color-code-bg:        #EAE5D9;
+
+  /* Fonts */
+  --font-display: 'IM Fell English', Georgia, serif;
+  --font-body:    'Lato', system-ui, sans-serif;
+  --font-code:    'Space Mono', monospace;
+}
+
+/* Dialogue / tutor-speech uses italic display */
+[data-theme="agora"] .dialogue-text {
+  font-family: 'IM Fell English', Georgia, serif;
+  font-style: italic;
+}

@@ -1,0 +1,57 @@
+# Layer 1 — sqlite-fundamentals
+
+## Concept Framing
+SQLite is a self-contained, serverless, zero-configuration SQL database engine — an entire database in a single file. It stores structured data persistently, supports SQL queries, and is embedded in Python via the `sqlite3` module. It's the right choice when you need the power of relational data storage without the complexity of running a separate database server.
+
+## Concrete Familiar Analogies
+- **A physical filing cabinet**: SQLite is like a filing cabinet that can only be accessed through one person at a time, storing records in a structured format. The file cabinet (database file) can be moved, copied, and backed up like any other file.
+- **A personal address book**: All contacts stored in one well-organised book, each entry with the same fields (name, phone, address). SQL is the language for looking up, adding, and modifying entries.
+- **The Rosetta Stone as a database**: The Rosetta Stone maps Greek text to Egyptian hieroglyphics — a structured translation between two formats. A database maps your data's fields to rows and columns with consistent structure.
+
+## Key Vocabulary
+- **Cursor**: An object used to execute SQL statements and retrieve results — obtained from a database connection.
+- **CREATE TABLE**: The SQL statement that defines a new table's schema — columns, types, and constraints.
+- **INSERT INTO**: The SQL statement for adding new rows to a table.
+- **SELECT**: The SQL statement for querying data — the most common database operation.
+- **Primary key**: A column (or columns) that uniquely identifies each row in a table.
+
+## Engagement Prompt
+Create a SQLite database with Python: `import sqlite3; conn = sqlite3.connect("test.db")`. Create a table with `cursor.execute("CREATE TABLE people (name TEXT, age INTEGER)")`. Insert a row with `cursor.execute("INSERT INTO people VALUES (?, ?)", ("Alice", 30))`. Now query it back. What does `fetchone()` return? What about `fetchall()`? What happens if you commit?
+
+## Brief Worked Example
+
+```python
+import sqlite3
+
+# Connect to (or create) a database file
+conn = sqlite3.connect("library.db")
+cursor = conn.cursor()
+
+# Create a table
+cursor.execute("""
+    CREATE TABLE IF NOT EXISTS books (
+        id INTEGER PRIMARY KEY,
+        title TEXT NOT NULL,
+        author TEXT,
+        year INTEGER
+    )
+""")
+
+# Insert data (parameterised to prevent SQL injection)
+cursor.execute("INSERT INTO books (title, author, year) VALUES (?, ?, ?)",
+               ("1984", "George Orwell", 1949))
+cursor.execute("INSERT INTO books (title, author, year) VALUES (?, ?, ?)",
+               ("Animal Farm", "George Orwell", 1945))
+
+conn.commit()  # Save changes
+
+# Query data
+cursor.execute("SELECT * FROM books WHERE author = ?", ("George Orwell",))
+for row in cursor.fetchall():
+    print(row)  # (1, '1984', 'George Orwell', 1949) ...
+
+conn.close()  # Close the connection
+```
+
+---
+*Layer 1 established: sqlite3 connection, cursor, CREATE TABLE, INSERT, SELECT, commit.*

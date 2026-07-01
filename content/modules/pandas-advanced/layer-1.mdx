@@ -1,0 +1,62 @@
+# Layer 1 — pandas-advanced
+
+## Concept Framing
+pandas advanced topics cover the complex operations needed for real-world data analysis: multi-indexing, complex joins, pivot tables, window functions, and method chaining. These are the techniques that turn rough data exploration into polished, production-quality data pipelines.
+
+## Concrete Familiar Analogies
+- **A multi-level filing system**: A single-level index is one drawer; a multi-index is multiple nested labels (Drawer / Folder / Subfolder) that allow precise navigation through a vast archive.
+- **A pivot table in Excel**: Rearranging the same data to look at it from different angles — which product sold best in which region in which quarter.
+- **A time-series weather station**: Rolling averages, seasonal decomposition, and forward-fill for missing readings — the kind of analysis meteorologists do daily.
+
+## Key Vocabulary
+- **Multi-index**: An index with multiple levels — like a composite key in a database, enabling hierarchical navigation.
+- **Merge/Join**: Combining two DataFrames based on a common key column, analogous to SQL JOIN.
+- **Pivot table**: Reshaping data to create a spreadsheet-style summary with rows and columns representing different dimensions.
+- **Rolling window**: A sliding view over a time series — e.g., a 7-day rolling average of daily sales.
+- **Method chaining**: Calling multiple DataFrame methods in sequence — `df.clean().filter().aggregate()` — for readable, pipeline-style code.
+
+## Engagement Prompt
+Create two DataFrames and merge them: `left = pd.DataFrame({"key": ["a", "b"], "val": [1, 2]}); right = pd.DataFrame({"key": ["b", "c"], "val2": [20, 30]})`. Now `pd.merge(left, right, on="key", how="left")` vs `pd.merge(left, right, on="key", how="inner")` — what rows does each keep? Now try `pd.merge(left, right, on="key", how="outer")`.
+
+## Brief Worked Example
+
+```python
+import pandas as pd
+import numpy as np
+
+# Multi-index
+idx = pd.MultiIndex.from_tuples([
+    ("A", 2020), ("A", 2021), ("B", 2020), ("B", 2021)
+])
+df = pd.DataFrame({"sales": [100, 120, 80, 95]}, index=idx)
+print(df.loc["A"])  # All rows where level 0 == "A"
+
+# Advanced merge — outer join with indicators
+left = pd.DataFrame({"id": [1, 2, 3], "name": ["Alice", "Bob", "Carol"]})
+right = pd.DataFrame({"id": [2, 3, 4], "score": [85, 91, 78]})
+merged = pd.merge(left, right, on="id", how="outer", indicator=True)
+print(merged["_merge"].value_counts())
+
+# Pivot and pivot_table
+df = pd.DataFrame({
+    "region": ["North", "South", "North", "South"],
+    "product": ["Widget", "Widget", "Gadget", "Gadget"],
+    "sales": [100, 200, 150, 175]
+})
+print(df.pivot_table(index="region", columns="product", values="sales", aggfunc="sum"))
+
+# Rolling window
+dates = pd.date_range("2024-01-01", periods=30)
+sales = pd.Series(np.random.randn(30).cumsum() + 100, index=dates)
+print(sales.rolling(window=7).mean())  # 7-day rolling average
+
+# Method chaining (pandas >= 1.1)
+result = (
+    df.rename(columns={"sales": "revenue"})
+      .query("revenue > 100")
+      .sort_values("revenue")
+)
+```
+
+---
+*Layer 1 established: multi-index, merge types, pivot_table, rolling windows, method chaining.*

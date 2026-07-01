@@ -1,0 +1,39 @@
+# Layer 1 — control-flow
+
+## Concept Framing
+Control flow is the decision-making machinery of programs. Without it, code would execute in a strict linear sequence from top to bottom, unable to adapt to circumstances. With control flow, programs can evaluate conditions, branch down different paths, and repeat actions — becoming genuinely useful tools rather than mere calculators.
+
+## Concrete Familiar Analogies
+- **A crossroads**: At an intersection, you evaluate conditions (which road are you on? where do you want to go?) and make a decision. Control flow is the programmatic equivalent of navigating intersections.
+- **A recipe with options**: A cooking recipe might say "if the sauce is too thin, add more flour; otherwise, let it simmer." This conditional branching is the essence of if/elif/else in code.
+- **A choose-your-own-adventure book**: Each page presents a situation and multiple choices, each leading to different subsequent pages. Programs work the same way — the path taken depends on runtime conditions.
+
+## Key Vocabulary
+- **Condition**: An expression that evaluates to True or False. In Python, any expression can be used in a boolean context.
+- **Branch**: A section of code that executes only when a specific condition is met. The if branch runs when True; the else branch runs when False.
+- **elif**: Short for "else if" — an additional condition checked only when all prior conditions were False.
+- **Ternary operator**: A one-line conditional expression: `value_if_true if condition else value_if_false`.
+- **Short-circuit evaluation**: When evaluating `A and B`, if A is False, B is never evaluated because the result is already determined.
+
+## Engagement Prompt
+You've just arrived at a restaurant. You ask: "Is the table ready?" If yes, you sit; else if there's a 10-minute wait, you get a drink; otherwise, you leave. This is an if/elif/else chain. Can you translate it into Python code?
+
+## Brief Worked Example
+
+```python
+temperature = 28
+
+if temperature > 35:
+    print("It's dangerously hot — stay indoors")
+elif temperature > 25:
+    print("Nice warm day — perfect for a walk")
+elif temperature > 15:
+    print("Cool and comfortable")
+else:
+    print("It's cold — bring a jacket")
+
+# Output: Nice warm day — perfect for a walk
+```
+
+---
+*Layer 1 established: control flow concepts, conditional branching, vocabulary foundations.*

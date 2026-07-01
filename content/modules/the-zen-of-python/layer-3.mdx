@@ -1,0 +1,98 @@
+# Layer 3 — the-zen-of-python
+
+## The Zen as Social Contract
+
+The Zen of Python is not just about code quality — it is a **social contract** within the Python developer community. When you write Python, you are participating in a 30-year conversation about what good software looks like.
+
+The Zen's aphorisms are negotiable in context. "Sparse is better than dense" does not mean every function should be one line. "Flat is better than nested" does not mean you should never nest an `if` inside a `for` inside a `with`. The Zen is a *compass*, not a *map*.
+
+## Pragmatic Application: The Two Levels of Pythonic
+
+There are two levels of "Pythonic" thinking:
+
+**Level 1 — Syntax**: Write code that uses Python's idioms correctly.
+```python
+# Not Pythonic — C-style loop
+for i in range(len(items)):
+    print(items[i])
+
+# Pythonic — iterate directly
+for item in items:
+    print(item)
+
+# Not Pythonic — manual accumulation
+total = 0
+for n in numbers:
+    total += n
+
+# Pythonic — use the sum() built-in
+total = sum(numbers)
+```
+
+**Level 2 — Design**: Choose the simplest structure that solves the problem.
+```python
+# Over-engineered — a class where a function suffices
+class Adder:
+    def __init__(self, value):
+        self.value = value
+    def add(self, other):
+        return self.value + other
+
+adder = Adder(10)
+result = adder.add(5)
+
+# Simpler — a function
+def add(a, b):
+    return a + b
+
+result = add(10, 5)
+```
+
+The second level is harder. It requires knowing *when* a class is appropriate and when a function is sufficient. The Zen is most valuable as a guide at Level 2.
+
+## The Zen and Error Messages
+
+"Errors should never pass silently" is a call to use exceptions explicitly rather than returning sentinel values (like `None` or `-1`) that the caller might not check:
+
+```python
+# Silent failure — caller might not check
+def find_user(users, name):
+    for u in users:
+        if u.name == name:
+            return u
+    return None  # Silently
+
+# Explicit failure — caller is forced to handle it
+def find_user(users, name):
+    for u in users:
+        if u.name == name:
+            return u
+    raise KeyError(f"No user named {name}")
+```
+
+In practice, Python's `dict` type follows both principles: `d.get(key)` returns `None` silently, while `d[key]` raises `KeyError`. The Zen requires you to choose which failure mode is appropriate for your API.
+
+## Ockham Today
+
+Ockham's Razor, 700 years later, is still a productive principle — not just in philosophy but in machine learning (regularisation), statistics (AIC/BIC model selection), and software design. The connection to Python is direct: every time you choose the simpler abstraction, you are applying Ockham.
+
+The Zen makes this explicit in the context of code: *the complexity you remove is the complexity you don't maintain*.
+
+## When the Zen Conflicts: Practical Reasoning
+
+Sometimes Zen aphorisms conflict:
+
+- "Sparse is better than dense" conflicts with "Flat is better than nested" — sometimes a dense nested comprehension is clearer than a flat explicit loop
+- "There should be one obvious way" conflicts with "Practcality beats purity" — sometimes the obvious way is insufficient and the impure way is pragmatic
+
+The resolution is *context and judgement*. The Zen is a conversation, not a court. The goal is readable, maintainable code — and the Zen is a tool for achieving that, not an end in itself.
+
+## Reflection Prompts
+
+- Which Zen aphorism do you find most challenging to follow in practice? Why?
+- Think of a time you chose a "clever" solution. What were the long-term costs?
+- How does the Zen interact with Python's design of built-in functions (sum, map, filter, zip)?
+
+---
+
+*Layer 3 established: the Zen as a living social contract, the two levels of Pythonic thinking, and the judgement required to apply the Zen when aphorisms conflict.*

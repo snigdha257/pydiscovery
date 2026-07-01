@@ -1,0 +1,49 @@
+/* ============================================================
+   Theme: Turing
+   Inspiration: amber CRT monitors on near-black terminals
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+
+[data-theme="turing"] {
+  /* Surfaces */
+  --color-surface:        #0D0D0D;
+  --color-surface-elevated: #1A1A1A;
+
+  /* Text */
+  --color-text-primary:   #E8E8E8;
+  --color-text-secondary: #888888;
+
+  /* Accent */
+  --color-accent:         #FFB300;
+  --color-accent-muted:   rgba(255, 179, 0, 0.15);
+
+  /* Code */
+  --color-code-bg:        #111111;
+
+  /* Status */
+  --color-success:        #00A86B;
+  --color-warning:        #FFB300;
+  --color-error:          #FF4444;
+
+  /* Fonts */
+  --font-display: 'JetBrains Mono', monospace;
+  --font-body:    'JetBrains Mono', monospace;
+  --font-code:    'JetBrains Mono', monospace;
+}
+
+/* Subtle scanline overlay for atmosphere (optional layer) */
+[data-theme="turing"]::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0, 0, 0, 0.03) 2px,
+    rgba(0, 0, 0, 0.03) 4px
+  );
+  pointer-events: none;
+  z-index: 9999;
+}

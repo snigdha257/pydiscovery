@@ -1,0 +1,60 @@
+# Layer 1 — testing-with-pytest
+
+## Concept Framing
+pytest is a third-party testing framework that builds on Python's built-in unittest with a cleaner, more powerful syntax. Tests in pytest are simply Python functions that begin with `test_` and use plain assertions. pytest discovers tests automatically, provides detailed output on failures, and supports powerful features like fixtures, parametrisation, and plugins.
+
+## Concrete Familiar Analogies
+- **A precision scale**: Unlike a simple bathroom scale that only says "weight", pytest is a precision instrument that tells you exactly which expectation failed, down to the specific value.
+- **A magnifying glass on a crime scene**: pytest magnifies the details of what went wrong — not just that a test failed, but what the expected vs actual values were.
+- **A trained inspector**: pytest is a specialist inspector that knows common patterns and provides extra informative feedback automatically.
+
+## Key Vocabulary
+- **Fixture**: A function that provides test data or setup, used by declaring it as a parameter to test functions.
+- **Parametrisation**: Running the same test with different inputs using the `@pytest.mark.parametrize` decorator.
+- **pytest.raises**: A context manager that asserts a specific exception is raised.
+- **conftest.py**: A file in which fixtures are defined, making them available to tests in the same directory.
+- **assert introspection**: pytest's ability to display which part of a compound assertion failed, not just that the assertion was false.
+
+## Engagement Prompt
+Install pytest: `pip install pytest`. Write a file `test_example.py`:
+
+```python
+def add(a, b): return a + b
+def test_add(): assert add(2, 3) == 5
+```
+
+Run `pytest test_example.py -v`. Now break the test and run again — what does the output tell you? Now add `@pytest.mark.parametrize("a,b,expected", [(1,2,3), (0,0,0), (-1,1,0)])` above the test function and run again. What changed?
+
+## Brief Worked Example
+
+```python
+import pytest
+
+# Fixtures — shared test setup
+@pytest.fixture
+def sample_data():
+    return {"name": "Alice", "age": 30}
+
+def test_name_in_data(sample_data):
+    assert sample_data["name"] == "Alice"
+
+# Parametrisation — test once with multiple inputs
+@pytest.mark.parametrize("a,b,expected", [
+    (1, 2, 3),
+    (0, 0, 0),
+    (-1, 1, 0),
+    (10, -5, 5),
+])
+def test_add(a, b, expected):
+    assert a + b == expected
+
+# Testing exceptions
+def test_divide_by_zero():
+    with pytest.raises(ZeroDivisionError):
+        1 / 0
+
+# Run with: pytest test_file.py -v --tb=short
+```
+
+---
+*Layer 1 established: pytest fixtures, parametrisation, raises context manager, test discovery.*

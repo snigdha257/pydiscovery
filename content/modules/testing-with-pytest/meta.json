@@ -1,0 +1,40 @@
+{
+  "moduleId": "testing-with-pytest",
+  "tier": 4,
+  "title": "Testing with pytest: Readable, Powerful Test Automation",
+  "philosophyAnchor": {
+    "thinker": "Alan Turing",
+    "work": "On Computable Numbers",
+    "year": 1936,
+    "connection": "Turing's vision of a universal machine that could compute anything included the implicit idea of mechanised verification — that a machine could check the correctness of another machine's output. pytest automates this vision: it is a universal testing engine that discovers, runs, and reports on test cases with minimal ceremony, treating test code as a first-class citizen.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [
+    2,
+    3,
+    4
+  ],
+  "vygotskyZone": {
+    "min": 3,
+    "max": 5
+  },
+  "prerequisiteModules": [
+    "testing-fundamentals"
+  ],
+  "estimatedDurationMinutes": {
+    "layer1": 35,
+    "layer2": 55,
+    "layer3": 80
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "pytest as automated proof verification — mechanised checking that the program satisfies its specification.",
+    "feynman": "Building the experimental apparatus before running the experiment: test fixtures as the 'apparatus' that prepares the experimental conditions.",
+    "darwin": "Fitness functions and test suites: both serve as objective criteria that determine whether a candidate passes or fails."
+  },
+  "socraticQuestions": [
+    "How does pytest's fixture system solve the problem of test setup and teardown in a more composable way than unittest's setUp/tearDown?",
+    "What makes parametrised tests powerful, and how do they relate to the scientific method of varying one condition at a time?",
+    "Why does pytest use assert statements directly rather than special assertion methods?"
+  ]
+}

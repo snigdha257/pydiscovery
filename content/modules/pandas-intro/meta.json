@@ -1,0 +1,31 @@
+{
+  "moduleId": "pandas-intro",
+  "tier": 3,
+  "title": "Pandas Intro: Tabular Data as First-Class Citizens",
+  "philosophyAnchor": {
+    "thinker": "George Boole",
+    "work": "An Investigation of the Laws of Thought",
+    "year": 1854,
+    "connection": "Boole showed that logical operations on propositions could be expressed algebraically, enabling mechanical reasoning about complex conditions. Pandas applies this to data: its filtering, grouping, and boolean indexing operations are direct implementations of Boolean logic on tabular datasets — you select rows where condition A AND (condition B OR condition C) is true, just as Boole would have expressed it.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [2, 3, 4],
+  "vygotskyZone": { "min": 2, "max": 4 },
+  "prerequisiteModules": ["numpy-essentials", "csv-and-json"],
+  "estimatedDurationMinutes": {
+    "layer1": 35,
+    "layer2": 55,
+    "layer3": 80
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "DataFrames as relational database tables — structured relations queryable by logical conditions, the way a Turing machine queries its tape.",
+    "feynman": "Spreadsheet physics: tabular organisation of experimental data, with columns as variables and rows as observations.",
+    "darwin": "A naturalist's notebook as a DataFrame: columns for species, location, date; rows for individual observations."
+  },
+  "socraticQuestions": [
+    "What is the difference between a Series and a DataFrame, and how does their relationship mirror the relationship between a list and a dictionary?",
+    "How does boolean indexing in pandas extend Boole's logical algebra to data selection?",
+    "Why is the index in a pandas DataFrame semantically important, and what operations preserve or reset it?"
+  ]
+}

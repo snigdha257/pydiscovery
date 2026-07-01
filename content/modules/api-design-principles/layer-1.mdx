@@ -1,0 +1,58 @@
+# Layer 1 — api-design-principles
+
+## Concept Framing
+An API (Application Programming Interface) is a contract — a defined boundary across which one piece of software communicates with another. Good API design is the practice of making this boundary as clear, predictable, and ergonomic as possible. The API is what users of your code depend on; the implementation can change freely as long as the contract holds.
+
+## Concrete Familiar Analogies
+- **A restaurant menu**: The menu (API) tells you what's available and how much it costs; the kitchen (implementation) can change how food is prepared without changing the menu. A confusing menu is like a confusing API.
+- **A car dashboard**: The steering wheel, pedals, and instrument cluster (API) present a consistent interface across different car models; the engine (implementation) can be V8 or electric without changing how you drive.
+- **A telephone keypad**: The layout (API) is consistent across almost all phones; the internal electronics (implementation) can be radically different while producing the same results.
+
+## Key Vocabulary
+- **API contract**: The promise about what inputs produce what outputs, independent of how the function works internally.
+- **Backward compatibility**: An API change that doesn't break existing callers — new optional parameters, new return fields, but never removed or changed existing behaviour.
+- **Principle of least surprise**: The API should behave exactly as a reasonable user would expect — no hidden gotchas or surprising side effects.
+- **Cohesion**: How focused a module or class is on a single purpose. High cohesion means a module does one thing well.
+- **Coupling**: How dependent one module is on another. Loose coupling means changes to one module don't force changes in others.
+
+## Engagement Prompt
+Consider this function: `def get_user(id): return db.query(id)`. What can go wrong? What does the caller not know? Now redesign it: what should the return type be? What exceptions should it raise? What does "id" accept? Each decision you make is an API design decision.
+
+## Brief Worked Example
+
+```python
+# Bad API — surprising, inconsistent
+def process(data, flag=False):
+    if flag:
+        return str(data)  # returns string
+    return data + 1      # returns number — what if data is "hello"?
+
+# Good API — explicit, consistent, well-documented
+def add_one(number: int | float) -> int | float:
+    """Add 1 to the input number.
+    
+    Args:
+        number: The numeric value to increment.
+    Returns:
+        The input plus one.
+    Raises:
+        TypeError: If number is not int or float.
+    """
+    if not isinstance(number, (int, float)):
+        raise TypeError(f"Expected int or float, got {type(number).__name__}")
+    return number + 1
+
+# Consistent return types
+def parse_json(text: str) -> dict:
+    """Parse JSON text into a dictionary."""
+    import json
+    return json.loads(text)  # Always returns dict or raises
+
+# Predictable naming: verbs for actions, nouns for data
+def get_user(id: int) -> Optional[dict]:    # GET = retrieve
+def create_user(name: str) -> int:          # CREATE = make new
+def update_user(id: int, **fields) -> bool: # UPDATE = modify existing
+```
+
+---
+*Layer 1 established: API contract concept, least surprise, cohesion, backward compatibility.*

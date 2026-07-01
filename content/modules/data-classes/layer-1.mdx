@@ -1,0 +1,89 @@
+# Layer 1 — data-classes
+
+## Concept Framing
+Data classes are Python's answer to the boilerplate problem in classes whose primary purpose is holding data. With the `@dataclass` decorator, Python automatically generates `__init__`, `__repr__`, `__eq__`, and other methods from simply declared field annotations. They're the right tool when a class's main job is bundling together named values.
+
+## Concrete Familiar Analogies
+- **A form with fixed fields**: A government form has labelled fields (Name, Date, Signature) and you fill in values. A dataclass is a programmatic form — Python auto-generates the printing (repr), comparison (eq), and initialisation (init).
+- **A product label**: Name, weight, ingredients, expiry — a product's essential data in structured form. Dataclasses capture exactly this pattern.
+- **A constructor specification**: An architect's blueprint specifies materials and dimensions but not how to build. A dataclass specifies fields and types but not behaviour.
+
+## Key Vocabulary
+- **@dataclass**: Class decorator that auto-generates __init__, __repr__, __eq__, and optionally __hash__ from field annotations.
+- **Field**: A class-level variable with a type annotation — the dataclass transforms these into __init__ parameters.
+- **default value**: A value specified in the field annotation — used when constructing instances without providing that field.
+- **field()**: A function for configuring individual fields — custom default factory, excluding from certain auto-generated methods.
+- **frozen**: A dataclass parameter that makes instances immutable (like tuples) — prevents setting attributes after construction.
+
+## Engagement Prompt
+Compare these two:
+
+```python
+@dataclass
+class Point:
+    x: float
+    y: float
+```
+
+vs
+
+```python
+class Point:
+    def __init__(self, x: float, y: float):
+        self.x = x
+        self.y = y
+    def __repr__(self):
+        return f"Point(x={self.x}, y={self.y})"
+```
+
+What methods does the dataclass version generate automatically that the manual version doesn't? What does `Point(1.0, 2.0) == Point(1.0, 2.0)` return in each case?
+
+## Brief Worked Example
+
+```python
+from dataclasses import dataclass, field
+from typing import Optional
+from datetime import datetime
+
+@dataclass
+class Task:
+    title: str
+    priority: int = 0
+    completed: bool = False
+    created_at: datetime = field(default_factory=datetime.now)
+    tags: list[str] = field(default_factory=list)
+    notes: Optional[str] = None
+
+task = Task("Write docs", priority=2, tags=["writing", "docs"])
+print(task)
+# Task(title='Write docs', priority=2, completed=False, ...)
+
+# Comparison works automatically
+task2 = Task("Write docs", priority=2, tags=["writing", "docs"])
+print(task == task2)  # True — all fields match
+
+# Frozen dataclass — immutable
+@dataclass(frozen=True)
+class Position:
+    x: float
+    y: float
+
+p = Position(1.0, 2.0)
+# p.x = 5.0  # FrozenInstanceError — cannot modify
+
+# Post-init processing
+@dataclass
+class Rectangle:
+    width: float
+    height: float
+    
+    @property
+    def area(self) -> float:
+        return self.width * self.height
+
+r = Rectangle(3, 4)
+print(r.area)  # 12
+```
+
+---
+*Layer 1 established: @dataclass, field(), default values, frozen, auto-generated methods.*

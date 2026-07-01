@@ -1,0 +1,58 @@
+# Layer 1 — context-managers
+
+## Concept Framing
+Context managers provide a clean mechanism for resource management — specifically, for pairing acquisition with release. The `with` statement guarantees that setup and teardown code always execute in pairs, even when exceptions occur. This eliminates the common bug of resource leaks (forgetting to close a file, release a lock, or close a network connection).
+
+## Concrete Familiar Analogies
+- **A valet parking service**: The valet takes your car (acquire) and returns it when you're done (release) — regardless of how long you stay or what happens inside the restaurant.
+- **A pair of surgical clamps**: In an operation, clamps are applied before cutting and removed after. Context managers are the surgical clamps of resource management: acquire before the risky operation, release when done.
+- **A subscription with automatic cancellation**: If you sign up for a monthly service and forget to cancel, you keep paying. A context manager with `with` guarantees cancellation (cleanup) when the block exits.
+
+## Key Vocabulary
+- **Context manager**: An object that implements `__enter__` and `__exit__`, used with the `with` statement.
+- **with statement**: Executes `__enter__` before the block and `__exit__` after, even if an exception occurs.
+- **Resource management**: Ensuring that finite resources (files, locks, connections) are acquired and released properly.
+- **Contextlib**: A standard library module providing utilities for building context managers more easily.
+- **@contextmanager**: A decorator from contextlib that lets you create context managers from generator functions.
+
+## Engagement Prompt
+Open a file without using `with`: `f = open("test.txt", "w"); f.write("hi"); x = 1/0` — does the file get closed? Now wrap the same code in `with open(...) as f:` — what happens to the file handle when the exception occurs?
+
+## Brief Worked Example
+
+```python
+# File handling with context manager
+with open("data.txt", "w") as f:
+    f.write("Hello, world!")
+# File is automatically closed here, even if exception occurs above
+
+# Multiple context managers
+with open("input.txt", "r") as infile, open("output.txt", "w") as outfile:
+    outfile.write(infile.read().upper())
+
+# Custom context manager with contextlib
+from contextlib import contextmanager
+
+@contextmanager
+def timer():
+    import time
+    start = time.time()
+    yield  # code runs here
+    elapsed = time.time() - start
+    print(f"Elapsed: {elapsed:.3f}s")
+
+with timer():
+    sum(range(1000000))  # Output: Elapsed: 0.041s
+
+# Context manager for a lock
+import threading
+lock = threading.Lock()
+
+with lock:
+    # Only one thread can be here at a time
+    shared_resource += 1
+# Lock automatically released here
+```
+
+---
+*Layer 1 established: with statement, __enter__/__exit__, resource management, @contextmanager.*

@@ -1,0 +1,31 @@
+{
+  "moduleId": "control-flow",
+  "tier": 1,
+  "title": "Control Flow: The Logic Gates of Code",
+  "philosophyAnchor": {
+    "thinker": "George Boole",
+    "work": "An Investigation of the Laws of Thought",
+    "year": 1854,
+    "connection": "George Boole reduced logical reasoning to algebraic operations, founding the mathematical study of logic. Python's if/elif/else statements are the direct digital inheritors of Boolean algebra — a symbolic system that lets us encode decision, negation, and consequence into executable form.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [1, 2, 3],
+  "vygotskyZone": { "min": 1, "max": 3 },
+  "prerequisiteModules": ["python-basics"],
+  "estimatedDurationMinutes": {
+    "layer1": 30,
+    "layer2": 45,
+    "layer3": 60
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Control flow as the 'state machine' of computation — the mechanism by which a Turing machine transitions between configurations.",
+    "feynman": "How a simple choice point (this OR that) becomes a complete decision tree in real-world problem solving.",
+    "darwin": "Decision branches as evolutionary paths — each conditional a speciation event where code diverges into different lineages."
+  },
+  "socraticQuestions": [
+    "What is the difference between 'if' and 'elif' — and why does their order matter?",
+    "If a condition evaluates to neither True nor False in your mental model, what does that say about your program's logic?",
+    "Can you trace a False branch backward through all prior if/elif conditions to prove it must be false?"
+  ]
+}

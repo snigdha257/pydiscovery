@@ -1,0 +1,31 @@
+{
+  "moduleId": "file-io",
+  "tier": 2,
+  "title": "File I/O: The Long Memory of Programs",
+  "philosophyAnchor": {
+    "thinker": "Norbert Wiener",
+    "work": "Cybernetics",
+    "year": 1948,
+    "connection": "Wiener defined cybernetics as the study of control and communication in living things and machines. File I/O is the cybernetic interface between a program and its environment: an input channel through which the world shapes the program's state, and an output channel through which the program leaves lasting traces in the world.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [1, 2, 3],
+  "vygotskyZone": { "min": 1, "max": 3 },
+  "prerequisiteModules": ["python-basics", "error-handling"],
+  "estimatedDurationMinutes": {
+    "layer1": 30,
+    "layer2": 50,
+    "layer3": 70
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Tape as the original file — the mechanism by which a Turing machine reads input and writes output, giving it memory beyond its immediate state.",
+    "feynman": "File I/O as writing to a lab notebook: permanent, external evidence of what the program did, long after the program's execution ends.",
+    "darwin": "External storage as genetic memory — the organism's information outliving the individual instance that created it."
+  },
+  "socraticQuestions": [
+    "What is the essential difference between text mode and binary mode when opening a file?",
+    "Why must you close a file after writing — what happens if you don't, and what does the 'with' statement automate?",
+    "How does buffered writing affect the order and completeness of data written to disk?"
+  ]
+}

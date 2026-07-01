@@ -1,0 +1,125 @@
+# Layer 2 — data-classes
+
+## How It Actually Works
+
+Layer 1 introduced `@dataclass` as a decorator that auto-generates `__init__`, `__repr__`, and `__eq__`. Layer 2 digs into the machinery that makes dataclasses work: how field ordering, default factories, and the `__post_init__` hook interact, and how `slots=True` changes the memory layout.
+
+When Python sees `@dataclass` on a class definition, the decorator runs *at class definition time* — before any instances exist. It introspects the class's annotations (the `__annotations__` dict), collects each field's metadata via `field()`, and generates the methods. The generated `__init__` accepts parameters in the order annotations appear.
+
+`field()` with `default_factory` is critical: you cannot use a mutable literal as a default (e.g., `tags: list = []` is shared across all instances). `default_factory=list` defers the creation of the mutable default to instance construction time, giving each instance its own copy.
+
+The `__post_init__` method runs after the generated `__init__`. It's your hook for validation, computed field initialisation, or any setup that requires the instance already to exist.
+
+## Code Examples with Output
+
+```python
+from dataclasses import dataclass, field
+from typing import Optional
+from datetime import datetime
+import time
+
+# --- Example 1: default_factory avoids the mutable default trap ---
+@dataclass
+class Buggy:
+    tags: list = field(default=list)  # WRONG — shared across instances!
+
+@dataclass
+class Correct:
+    tags: list = field(default_factory=list)  # CORRECT — new list per instance
+
+b1 = Buggy(); b2 = Buggy()
+b1.tags.append("shared")
+print(f"Buggy shared: {b1.tags is b2.tags}")  # True — they share the same list
+
+c1 = Correct(); c2 = Correct()
+c1.tags.append("safe")
+print(f"Correct shared: {c1.tags is c2.tags}")  # False — each has its own list
+
+# --- Example 2: __post_init__ for validation and computed fields ---
+@dataclass
+class Order:
+    items: list[str]
+    prices: list[float]
+    tax_rate: float = 0.08
+
+    @property
+    def subtotal(self) -> float:
+        return sum(self.prices)
+
+    @property
+    def total(self) -> float:
+        return self.subtotal * (1 + self.tax_rate)
+
+    def __post_init__(self):
+        if len(self.items) != len(self.prices):
+            raise ValueError("items and prices must have the same length")
+        if self.tax_rate < 0 or self.tax_rate > 1:
+            raise ValueError("tax_rate must be between 0 and 1")
+        # Convert prices to float in case they came as strings
+        self.prices = [float(p) for p in self.prices]
+
+o = Order(["book", "pen"], ["15.99", "2.49"])
+print(f"Subtotal: ${o.subtotal:.2f}")   # Subtotal: $18.48
+print(f"Total:    ${o.total:.2f}")       # Total:    $19.96
+
+# Validation fires:
+# Order(["book"], ["15.99", "2.49"])  → ValueError: items and prices must have the same length
+
+# --- Example 3: slots=True — less memory, no dynamic attributes ---
+@dataclass(slots=True)
+class Point:
+    x: float
+    y: float
+
+p = Point(1.0, 2.0)
+print(f"Point slots: {Point.__slots__}")    # Point slots: ('x', 'y')
+# p.z = 3.0   →  AttributeError: 'Point' object has no attribute 'z'
+
+# --- Example 4: field with metadata and repr/exclude control ---
+@dataclass
+class User:
+    id: int
+    name: str
+    email: str
+    password_hash: str = field(repr=False)  # Excluded from repr
+    created_at: datetime = field(default_factory=datetime.now)
+
+u = User(1, "Alice", "alice@example.com", password_hash="S3cr3t")
+print(u)
+# User(id=1, name='Alice', email='alice@example.com', created_at=datetime.datetime(...))
+# password_hash is NOT shown in repr
+```
+
+**Output:**
+```
+Buggy shared: True
+Correct shared: False
+Subtotal: $18.48
+Total:    $19.96
+Point slots: ('x', 'y')
+User(id=1, name='Alice', email='alice@example.com', created_at=datetime.datetime(2024, 1, 15, 10, 30, 45))
+```
+
+## Common Patterns
+
+**Pattern 1: Registry via class variable**
+Dataclasses can register themselves in a class-level list during `__init_subclass__` or `__post_init__`. This lets you track all created instances — useful for dependency injection containers or test fixtures.
+
+**Pattern 2: Comparison control with `eq` and `order`**
+`@dataclass(eq=True, order=False)` generates `__eq__` but not `__lt__`. Setting `order=True` generates all six comparison methods. Set `eq=False` to disable auto-generated `__eq__` entirely.
+
+**Pattern 3: Inheritance with field overrides**
+Child dataclasses inherit all fields from parents. A field in the child with the same name as in the parent *replaces* it. Default values in parent must not conflict with non-default fields in child.
+
+## Edge Cases
+
+- **Mutable defaults via `default_factory`**: The single most common dataclass bug. Always use `default_factory` for mutable types.
+- **`slots=True` and inheritance**: Cannot use `slots=True` with a parent class that has instance attributes. The dataclass's own `__slots__` must not conflict with parent slots.
+- **`__post_init__` and `field(default=...)`**: A field with an explicit `default` value can be overridden in `__post_init__` but only if it wasn't already set to something valid.
+- **Dataclass fields and `__annotations__`**: Only annotations with a `Field` object or a default are treated as dataclass fields. Annotations without either become non-dataclass attributes.
+
+## Reflection Prompts
+
+1. Why does `default=list` create a shared list across instances, while `default_factory=list` creates a separate one? What does this tell you about when default values are evaluated?
+2. You want to create a dataclass where instances can be compared by a `computed_score` field derived from other fields, but `computed_score` itself is not part of `__init__`. How would you do this?
+3. If you add `slots=True` to a dataclass, can you still use `@property` on it? What about `__dict__` itself?

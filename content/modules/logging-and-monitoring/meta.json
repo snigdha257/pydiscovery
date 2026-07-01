@@ -1,0 +1,41 @@
+{
+  "moduleId": "logging-and-monitoring",
+  "tier": 5,
+  "title": "Logging and Monitoring: The Sense Organs of Software",
+  "philosophyAnchor": {
+    "thinker": "Norbert Wiener",
+    "work": "Cybernetics",
+    "year": 1948,
+    "connection": "Wiener coined 'cybernetics' from the Greek word for 'steersman' — the art of controlling a ship. A steersman cannot navigate without feedback: instruments that tell them where they are relative to where they want to be. Logging and monitoring are the instruments of a running program: they provide the feedback signal that lets us steer software away from failure and toward correct operation.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [
+    2,
+    3,
+    4
+  ],
+  "vygotskyZone": {
+    "min": 3,
+    "max": 5
+  },
+  "prerequisiteModules": [
+    "error-handling",
+    "testing-fundamentals"
+  ],
+  "estimatedDurationMinutes": {
+    "layer1": 30,
+    "layer2": 50,
+    "layer3": 75
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Logging as the trace of a Turing machine — a record of every state transition, enabling post-hoc reconstruction of the computation.",
+    "feynman": "Scientific instrumentation: you build the measurement apparatus before you run the experiment, because you need to know what's happening.",
+    "darwin": "Natural selection requires variation + selection — logging creates the variation in observed states; monitoring enables the selection of corrective action."
+  },
+  "socraticQuestions": [
+    "Why is structured logging (JSON) more useful for automated analysis than plain text logging?",
+    "What is the difference between logging and monitoring — between recording events and alerting on them?",
+    "How does the concept of signal-to-noise ratio apply to log verbosity — what makes a log message informative versus cluttered?"
+  ]
+}

@@ -1,0 +1,69 @@
+# Layer 2 — scripting-basics
+
+## How It Actually Works
+Scripts use sys.argv for argument parsing and sys.exit() for exit codes. The standard library's argparse module provides a complete argument parsing system with type conversion, validation, help generation, and subcommand support. Scripts should handle errors gracefully and return meaningful exit codes (0 = success, 1 or higher = error).
+
+The `if __name__ == "__main__":` guard ensures code runs only when the script is executed directly, not when imported as a module.
+
+## Code Examples with Output
+
+```python
+import argparse
+import sys
+
+# argparse for robust CLI argument handling
+parser = argparse.ArgumentParser(
+    description="Process files and generate reports",
+    formatter_class=argparse.RawDescriptionHelpFormatter,
+)
+parser.add_argument("input_file", help="Input CSV file path")
+parser.add_argument("-o", "--output", default="report.txt", help="Output file")
+parser.add_argument("-v", "--verbose", action="store_true", help="Verbose output")
+parser.add_argument("-n", "--lines", type=int, default=10, help="Number of lines")
+parser.add_argument("--format", choices=["text", "json", "csv"], default="text")
+
+args = parser.parse_args()
+print(f"Input: {args.input_file}, Output: {args.output}")
+
+# sys.argv manually
+print(f"Script: {sys.argv[0]}")
+print(f"Args: {sys.argv[1:]}")
+
+# Exiting with codes
+def main():
+    if len(sys.argv) < 2:
+        print("Error: missing required argument", file=sys.stderr)
+        sys.exit(1)
+    # ... process ...
+    sys.exit(0)  # Success
+
+# Environment variables
+import os
+db_url = os.environ.get("DATABASE_URL", "sqlite:///default.db")
+debug = os.environ.get("DEBUG", "false").lower() == "true"
+print(f"DB: {db_url}, Debug: {debug}")
+
+# Path handling across platforms
+from pathlib import Path
+config_dir = Path.home() / ".myapp"
+config_dir.mkdir(exist_ok=True)
+config_file = config_dir / "config.json"
+print(config_file.exists())
+```
+
+## Common Patterns
+- **argparse subcommands**: For git-like CLIs with multiple commands.
+- **Environment-based config**: `os.environ.get("KEY", "default")` — 12-factor app principle.
+- **pathlib over os.path**: `Path` objects are more consistent across platforms.
+
+## Edge Cases
+- **Unicode in sys.argv**: May contain encoded bytes on Windows — decode with `surrogateescape`.
+- **Exit codes 0-255**: Unix exit codes beyond 255 are mod 256 — 256 becomes 0.
+- **atexit handler**: `atexit.register(fn)` runs fn on normal interpreter shutdown.
+
+## Reflection Prompts
+- Why does `argparse` matter when you could just parse sys.argv directly?
+- What is the difference between `sys.exit(0)` and `return` at the end of a script?
+- How does the `if __name__ == "__main__":` guard enable the same file to work both as a script and as a module?
+---
+*Layer 2 established: argparse, sys.argv, sys.exit, environment variables, pathlib.*

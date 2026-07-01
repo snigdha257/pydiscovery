@@ -1,0 +1,34 @@
+{
+  "moduleId": "data-structures-lists",
+  "tier": 0,
+  "title": "Lists and Collections — Organising Many Things",
+  "philosophyAnchor": {
+    "thinker": "Ada Lovelace",
+    "work": "Notes on the Analytical Engine",
+    "year": 1843,
+    "connection": "Lovelace's notes describe operations on sequences of numbers — the first articulation of working with collections algorithmically. Lists are the direct descendant of that insight.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [1, 2, 3],
+  "vygotskyZone": {
+    "min": 0,
+    "max": 2
+  },
+  "prerequisiteModules": ["python-basics"],
+  "estimatedDurationMinutes": {
+    "layer1": 25,
+    "layer2": 40,
+    "layer3": 55
+  },
+  "spacedReviewTriggerDays": 7,
+  "themeVariants": {
+    "turing": "Lists as tape: ordered, indexable sequences of symbols",
+    "feynman": "Lists as sentences — ordered collections of words that mean more together",
+    "darwin": "Lists as ecosystems: ordered by size, filtered by condition"
+  },
+  "socraticQuestions": [
+    "What is the difference between a list with one element and no list at all?",
+    "Why does inserting into the middle of a list take longer than appending to the end?",
+    "What would a list look like if indices started at 1 instead of 0?"
+  ]
+}

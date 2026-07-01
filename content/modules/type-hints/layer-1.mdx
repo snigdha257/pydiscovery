@@ -1,0 +1,54 @@
+# Layer 1 — type-hints
+
+## Concept Framing
+Type hints annotate variables, function parameters, and return values with their expected types. They are documentation that tools can verify — the programmer's claim about what kind of data flows through each point in the program, made explicit and checkable. Python does not enforce type hints at runtime by default; they serve as a contract between the programmer and static analysis tools like mypy.
+
+## Concrete Familiar Analogies
+- **A labelled shipping container**: "This box contains glass" prevents someone from treating it like a box of baseballs. Type hints label data containers with their expected contents.
+- **A function signature in a math textbook**: f(x: int) → int tells you the domain and codomain of the function before you read the proof. Type hints serve the same clarifying role.
+- **A recipe card**: "2 cups flour (not 2 tablespoons)" prevents misinterpretation. Type hints prevent passing the wrong type to a function.
+
+## Key Vocabulary
+- **Type annotation**: Syntax like `x: int = 5` that attaches type information to a variable.
+- **Function annotation**: Syntax like `def greet(name: str) -> str:` that annotates parameters and return type.
+- **Generic types**: Type hints that parameterise collections, like `list[int]` (list of ints) or `dict[str, int]`.
+- **Optional**: `Optional[X]` is equivalent to `X | None` — a value that may be either X or None.
+- **mypy**: The most widely used static type checker for Python, which reads type hints and reports type mismatches without running the code.
+
+## Engagement Prompt
+Consider this function: `def process(name, age, active): ...`. Without type hints, what can you infer about each parameter's expected type? Now write: `def process(name: str, age: int, active: bool) -> dict:`. What does this tell you that the unannotated version doesn't? What information is still missing?
+
+## Brief Worked Example
+
+```python
+# Basic function annotations
+def greet(name: str) -> str:
+    return f"Hello, {name}!"
+
+# Annotating with built-in types
+def add_numbers(a: int, b: int) -> int:
+    return a + b
+
+# Optional types — value might be None
+from typing import Optional
+
+def find_user(user_id: int) -> Optional[str]:
+    users = {1: "Alice", 2: "Bob"}
+    return users.get(user_id)  # Returns None if not found
+
+# Generic types
+from typing import list, dict
+
+def sum_values(values: list[int]) -> int:
+    return sum(values)
+
+def get_scores(names: list[str], threshold: int) -> dict[str, int]:
+    return {name: len(name) * 10 for name in names if len(name) >= threshold}
+
+# Modern Python (3.10+) union syntax
+def process(data: str | None) -> str:
+    return data.upper() if data else "EMPTY"
+```
+
+---
+*Layer 1 established: type hint syntax, function annotations, Optional and generic types.*

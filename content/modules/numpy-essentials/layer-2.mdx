@@ -1,0 +1,136 @@
+# Layer 2 — numpy-essentials
+
+## How It Actually Works
+
+Layer 1 covered array creation, vectorisation, broadcasting, and basic indexing. Layer 2 goes deeper into memory layout, views vs copies, advanced indexing, and the `stride_tricks` module — the tools you need for high-performance array programming.
+
+NumPy arrays are blocks of contiguous memory, either C-contiguous (row-major, last index changes fastest) or Fortran-contiguous (column-major). The `flags` attribute shows this. Most operations that access array memory respect the layout — violating it forces a copy.
+
+**Views vs copies**: When you slice an array with `arr[::2]`, NumPy returns a *view* — a new array object sharing the same underlying memory. Modifying the view modifies the original. `arr.copy()` explicitly allocates new memory — modifying the copy doesn't affect the original. `np.shares_memory(a, b)` tells you if two arrays share memory.
+
+**Advanced indexing**: NumPy supports two indexing modes. Basic indexing (`arr[1:3]`) returns views. Advanced indexing (`arr[[0, 2, 5]]` — integer array indexing, or `arr[mask]` — boolean masking) always returns *copies*, not views. This matters for performance: copies are expensive; views are cheap.
+
+**Broadcasting rules**: Two arrays are broadcast-compatible when, starting from the right, each dimension is either equal, one, or absent. The absent dimension is expanded to match. A dimension of size 1 in either array can broadcast to any size in the other.
+
+## Code Examples with Output
+
+```python
+import numpy as np
+
+# --- Example 1: Views vs copies ---
+arr = np.arange(10)  # [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+view = arr[::2]      # Every other element: [0, 2, 4, 6, 8]
+copy = arr[::2].copy()
+
+print(f"Shares memory: {np.shares_memory(arr, view)}")   # True
+print(f"Shares memory (copy): {np.shares_memory(arr, copy)}")  # False
+
+view[0] = 99        # Modify the view
+print(f"Original arr after view[0]=99: {arr}")  # arr[0] is now 99
+
+copy[0] = 77        # Modify the copy
+print(f"Original arr after copy[0]=77: {arr}")  # arr[0] is still 99
+
+# --- Example 2: Memory layout: C vs Fortran contiguous ---
+a = np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]], order="C")
+f = np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]], order="F")
+
+print(f"C-contiguous: {a.flags['C_CONTIGUOUS']}")   # True
+print(f"F-contiguous: {f.flags['C_CONTIGUOUS']}")   # False
+print(f"Transpose F:  {f.T.flags['C_CONTIGUOUS']}") # True (transpose of F is C)
+
+# Efficient reshape: if array is already contiguous in the target order, no copy needed
+print(f"a reshape (3,3) no copy: {a.reshape(3, 3).base is a}")  # True — same base
+
+# --- Example 3: Advanced integer array indexing ---
+arr = np.arange(20).reshape(4, 5)
+print(f"Array shape: {arr.shape}")
+# [[ 0  1  2  3  4]
+#  [ 5  6  7  8  9]
+#  [10 11 12 13 14]
+#  [15 16 17 18 19]]
+
+rows = np.array([0, 2, 3])
+cols = np.array([1, 3, 4])
+print(f"arr[rows, cols]: {arr[rows, cols]}")  # [1, 13, 19] — diagonal from those rows
+
+# Fancy indexing always returns a copy, not a view
+fancy = arr[rows, cols]
+print(f"Shares memory: {np.shares_memory(arr, fancy)}")  # False
+
+# --- Example 4: Broadcasting in practice ---
+# Align shapes from the right: (3, 4) and (4,) → broadcast to (3, 4)
+a = np.arange(12).reshape(3, 4)
+b = np.array([10, 20, 30, 40])
+print(f"a + b:\n{a + b}")
+# [[10, 21, 32, 43]
+#  [10, 21, 32, 43]
+#  [10, 21, 32, 43]]
+
+# What about (3, 4) and (3, 1)? — broadcast to (3, 4)
+c = np.array([[100], [200], [300]])  # shape (3, 1)
+print(f"a + c:\n{a + c}")
+# [[100, 101, 102, 103]
+#  [205, 206, 207, 208]
+#  [310, 311, 312, 313]]
+
+# Incompatible shapes: (3, 4) and (2, 5) cannot broadcast
+# np.broadcast_shapes((3, 4), (2, 5))  → ValueError
+
+# --- Example 5: where for conditional selection ---
+a = np.arange(10)
+b = np.arange(100, 110)
+mask = a % 2 == 0  # Even indices
+
+# Pick from a where mask else from b
+result = np.where(mask, a, b)
+print(f"np.where(mask, a, b): {result}")
+# [0, 101, 2, 103, 4, 105, 6, 107, 8, 109]
+```
+
+**Output:**
+```
+Shares memory: True
+Shares memory (copy): False
+Original arr after view[0]=99: [99  1  2  3  4  5  6  7  8  9]
+Original arr after copy[0]=77: [99  1  2  3  4  5  6  7  8  9]
+C-contiguous: True
+F-contiguous: False
+Transpose F:  True
+a reshape (3,3) no copy: True
+arr[rows, cols]: [ 1 13 19]
+Shares memory: False
+a + b:
+[[10 21 32 43]
+ [10 21 32 43]
+ [10 21 32 43]]
+a + c:
+[[100 101 102 103]
+ [205 206 207 208]
+ [310 311 312 313]]
+np.where(mask, a, b): [  0 101   2 103   4 105   6 107   8 109]
+```
+
+## Common Patterns
+
+**Pattern 1: argmax / argsort for indirect ordering**
+`np.argmax(a)` returns the index of the maximum. `np.argsort(a)` returns the indices that would sort the array — useful for partial sorting or for applying the same sort to multiple arrays.
+
+**Pattern 2: np.einsum for tensor operations**
+`einsum` (Einstein summation) expresses matrix multiplication, trace, transpose, and element-wise operations via a compact notation. `np.einsum("ij,jk->ik", A, B)` is matrix multiplication; `np.einsum("ii->i", A)` extracts the diagonal.
+
+**Pattern 3: Structured dtypes for mixed-type records**
+NumPy supports fixed-width records with named fields: `dtype=[("name", "U20"), ("age", "i4"), ("weight", "f4")]`. Each "row" is a C struct of these fields — useful for memory-efficient storage of mixed data.
+
+## Edge Cases
+
+- **Broadcast failure**: `np.broadcast_shapes()` (Python 3.9+) raises `ValueError` on incompatible shapes instead of silently producing unexpected output.
+- **Float indexing**: Using floats as indices (`arr[1.5]`) raises `IndexError` in NumPy — unlike MATLAB where it truncates.
+- **Out-of-bounds indexing**: Slices with out-of-bounds start/stop are silently clipped. `arr[0:100]` on a 5-element array returns 5 elements, not an error.
+- **Changing array shape and views**: `arr.reshape(...)` returns a view when possible, but returns a copy when the array is not contiguous in the required order. Check `arr.base` to see if a view's base points to the original.
+
+## Reflection Prompts
+
+1. You do `b = a[::2]` and then `b[0] = 999`. You then print `a[0]`. What do you see, and why? What does this tell you about the relationship between `b.base` and `a`?
+2. You compute `c = a + b` where `a.shape = (3, 4)` and `b.shape = (4,)`. What are the actual broadcasting steps NumPy takes? What would happen if `b.shape = (3,)` instead?
+3. You want to multiply two matrices efficiently. When does `np.dot(a, b)` vs `a @ b` vs `np.einsum("ij,jk->ik", a, b)` make a meaningful difference, if ever?

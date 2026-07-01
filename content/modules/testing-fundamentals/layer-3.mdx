@@ -1,0 +1,146 @@
+# Layer 3 — testing-fundamentals
+
+## Philosophical / Historical Connection
+
+Marie Curie's *Research on Radioactive Substances* (1903) is a masterpiece of experimental methodology. Her central claim — that the element she named "radium" emitted radiation spontaneously and continuously — was not accepted on authority. It was accepted because Curie constructed experiments that any qualified researcher could repeat, that produced measurable, consistent results, and that distinguished signal from instrument noise. Her notebooks from this period, preserved in the Bibliothèque nationale de France, require special handling to this day because they remain radioactive.
+
+Software testing is Curie's methodology applied to code. Every test is a repeatable experiment; every assertion is a measurement; every test suite is a laboratory journal that future researchers (including your future self) can consult to understand what the code *actually* does versus what you believed it would do when you wrote it. The goal is the same: to distinguish the claim from the evidence, and to ensure that what you claim is supported by what you observe.
+
+## Real-World Applications
+
+Testing at scale requires understanding the distinctions between test categories and designing tests that are genuinely informative rather than merely confirming. Consider a geometric library with mixed unit, integration, and property-based tests:
+
+```python
+import unittest
+from hypothesis import given, strategies as st, assume
+from dataclasses import dataclass
+import math
+
+@dataclass(frozen=True)
+class Point:
+    x: float
+    y: float
+
+    def distance_to(self, other: "Point") -> float:
+        return math.hypot(self.x - other.x, self.y - other.y)
+
+    def midpoint_to(self, other: "Point") -> "Point":
+        return Point((self.x + other.x) / 2, (self.y + other.y) / 2)
+
+
+class TestPointUnit(unittest.TestCase):
+    """Unit tests: one behaviour, one assertion focus."""
+
+    def test_distance_zero_when_same_point(self):
+        p = Point(3.0, 4.0)
+        self.assertAlmostEqual(p.distance_to(p), 0.0, places=9)
+
+    def test_distance_symmetric(self):
+        a = Point(0.0, 0.0)
+        b = Point(3.0, 4.0)
+        self.assertAlmostEqual(a.distance_to(b), b.distance_to(a), places=9)
+
+    def test_midpoint_is_equidistant(self):
+        a = Point(0.0, 0.0)
+        b = Point(10.0, 0.0)
+        m = a.midpoint_to(b)
+        self.assertAlmostEqual(a.distance_to(m), b.distance_to(m), places=9)
+
+
+class TestPointIntegration(unittest.TestCase):
+    """Integration tests: interactions between behaviours."""
+
+    def test_midpoint_iteration_converges_to_center(self):
+        a = Point(0.0, 0.0)
+        b = Point(1.0, 1.0)
+        current = a
+        for _ in range(50):
+            current = current.midpoint_to(b)
+        # After many midpoint iterations, we should be very close to b
+        self.assertAlmostEqual(current.distance_to(b), 0.0, places=3)
+
+
+class TestPointProperties(unittest.TestCase):
+    """Property-based tests: general truths that must hold for all inputs."""
+
+    @given(st.floats(min_value=-1e6, max_value=1e6),
+           st.floats(min_value=-1e6, max_value=1e6),
+           st.floats(min_value=-1e6, max_value=1e6),
+           st.floats(min_value=-1e6, max_value=1e6))
+    def test_midpoint_is_on_perpendicular_bisector(
+        self, x1, y1, x2, y2
+    ):
+        assume(abs(x1 - x2) > 1e-9 or abs(y1 - y2) > 1e-9)  # not same point
+        a = Point(x1, y1)
+        b = Point(x2, y2)
+        m = a.midpoint_to(b)
+
+        # Midpoint is equidistant from both endpoints
+        self.assertAlmostEqual(m.distance_to(a), m.distance_to(b), places=9)
+
+    @given(st.floats(min_value=-1e6, max_value=1e6),
+           st.floats(min_value=-1e6, max_value=1e6),
+           st.floats(min_value=-1e6, max_value=1e6),
+           st.floats(min_value=-1e6, max_value=1e6))
+    def test_distance_satisfies_triangle_inequality(
+        self, x1, y1, x2, y2, x3, y3
+    ):
+        a, b, c = Point(x1, y1), Point(x2, y2), Point(x3, y3)
+        ab = a.distance_to(b)
+        bc = b.distance_to(c)
+        ac = a.distance_to(c)
+        self.assertLessEqual(ab + bc, ac + 1e-9)  # triangle inequality
+```
+
+## Why It Matters
+
+Curie's notebooks are still readable because they are *evidence*, not just memory. A test suite that is genuinely maintained functions the same way: it is evidence of what the code does, independent of any particular run or developer. When a bug is discovered six months later, the test that should have caught it but didn't is a scientific instrument that failed — a negative result that tells you something about how the code behaves.
+
+The deeper philosophical point is that testing is not verification — it is empirical investigation. Programs are not mathematical objects that can be proven correct (unless you are working in a formal system with a proof assistant); they are physical processes that must be observed. Each test is an observation. A test suite is a body of observations about the program's behaviour, accumulated over time, against which new claims must be checked.
+
+## Advanced Patterns
+
+**Mocking** to isolate unit tests from external dependencies:
+
+```python
+from unittest.mock import patch, MagicMock
+
+def test_order_sends_confirmation_email():
+    order = Order(order_id="ORD-001", amount=DECIMAL("99.99"), email="user@example.com")
+    with patch("app.email_service.send") as mock_send:
+        mock_send.return_value = {"message_id": "msg-123"}
+        result = order.confirm()
+        assert result.email_sent is True
+        mock_send.assert_called_once_with(
+            to="user@example.com",
+            subject="Order ORD-001 Confirmed",
+            body=unittest.mock.ANY,
+        )
+```
+
+**Test fixtures as experimental apparatus** — setup and teardown as the "preparing the lab" phase:
+
+```python
+class TestDatabaseSchema(unittest.TestCase):
+    def setUp(self):
+        self.conn = sqlite3.connect(":memory:")
+        self.schema = SchemaLoader(self.conn)
+        self.schema.load("schema.sql")
+
+    def tearDown(self):
+        self.conn.close()
+
+    def test_column_types_preserved(self):
+        columns = self.schema.get_column_types("experiments")
+        assert columns["beak_depth"] == "REAL"
+        assert columns["survived"] == "INTEGER"
+```
+
+## Reflection Prompts
+
+- Curie required that her results be reproducible by independent researchers. When is a test "reproducible"? If a test passes on your machine and fails on CI, is it a flaky test or a test that revealed a real environment-dependent bug?
+- Curie kept meticulous records of failed experiments — the radium that "didn't work" in trial 3 was as scientifically valuable as the one that did in trial 7. When a test that previously passed starts failing, is the failure evidence of a regression (bad) or evidence that the test is probing something real about the code's behaviour (potentially good)?
+- Information theory (Shannon) tells us that information is measured by surprise — the less expected an event, the more information it carries. The most informative tests are those that reveal unexpected behaviour. Is your test suite designed to find the surprising cases, or to confirm the expected ones?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

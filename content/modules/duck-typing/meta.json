@@ -1,0 +1,40 @@
+{
+  "moduleId": "duck-typing",
+  "tier": 1,
+  "title": "Duck Typing: If It Walks Like a Duck",
+  "philosophyAnchor": {
+    "thinker": "Aristotle",
+    "work": "Categories",
+    "year": 350,
+    "connection": "Aristotle's Categories is the founding text of type theory — the philosophical project of classifying beings by their essential properties. Duck typing inverts this project: rather than asking 'what is this?' it asks 'what can this do?' An object's type is not its category but its behaviour, not its essence but its capacity.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [
+    2,
+    3,
+    4
+  ],
+  "vygotskyZone": {
+    "min": 1,
+    "max": 3
+  },
+  "prerequisiteModules": [
+    "functions-and-scope"
+  ],
+  "estimatedDurationMinutes": {
+    "layer1": 25,
+    "layer2": 40,
+    "layer3": 60
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Duck typing as polymorphic behaviour at runtime — the same instruction ('quack') produces different results depending on what object receives it.",
+    "feynman": "Physics analogy: classify objects by their interactions (forces they experience) rather than what they're 'made of' — functional classification.",
+    "darwin": "Convergent evolution: distantly related organisms develop similar traits because they face similar environmental demands — similar behaviour from different essences."
+  },
+  "socraticQuestions": [
+    "How is duck typing fundamentally different from classical type classification as Aristotle imagined it?",
+    "What are the dangers of duck typing — when does 'it walks like a duck' lead us astray?",
+    "Can you think of a case where two completely different objects respond to the same message but in incompatible ways?"
+  ]
+}

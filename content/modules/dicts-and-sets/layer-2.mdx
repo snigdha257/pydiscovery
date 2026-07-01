@@ -1,0 +1,119 @@
+# Layer 2 — dicts-and-sets
+
+## How Dicts Work: Hash Tables
+
+Python dicts are implemented as **hash tables**. Understanding hash tables explains their performance characteristics and reveals why certain types can't be used as keys.
+
+### The Hash Function
+
+A hash function takes any value and returns an integer (the **hash value**):
+
+```python
+print(hash("hello"))   # 703524323474067
+print(hash(42))        # 42
+print(hash((1, 2, 3))) # 5293444376590459160
+# print(hash([1, 2, 3])) # TypeError — lists are unhashable
+```
+
+The hash value determines where in the table the key-value pair is stored.
+
+### Collision Resolution: Open Addressing
+
+When two different keys produce the same hash (a **collision**), Python resolves it using **open addressing** — it searches nearby slots for an empty one:
+
+```python
+# Simplified model of how Python stores dict entries:
+# slot[0] -> (key, value) or empty
+# slot[1] -> (key, value) or empty
+# etc.
+
+# When "apple" and "apricot" collide at slot 3:
+# Python looks at slot 4, then 5, etc., until it finds an empty slot
+```
+
+Python's hash table implementation uses **pseudo-random probing** — the probe sequence is determined by a random seed (derived from the hash value), which makes it difficult for attackers to trigger worst-case performance by crafting adversarial keys.
+
+### Why Keys Must Be Hashable and Immutable
+
+The hash of an object must not change while it is used as a key. If it did, the dict would lose track of it:
+
+```python
+# This fails because lists are mutable (not hashable)
+key = [1, 2, 3]
+d = {key: "value"}  # TypeError: unhashable type 'list'
+
+# Tuples work because they are immutable
+key = (1, 2, 3)
+d = {key: "value"}  # OK
+d[(1, 2, 3)]        # 'value'
+
+# But a tuple containing a list is also unhashable
+key = ([1, 2], [3, 4])
+d = {key: "value"}  # TypeError
+```
+
+### The `__hash__()` and `__eq__()` Contract
+
+Custom objects are hashable by default if their id is unique. You can make them unhashable by setting `__hash__ = None`:
+
+```python
+class Person:
+    def __init__(self, name):
+        self.name = name
+
+    def __eq__(self, other):
+        return isinstance(other, Person) and self.name == other.name
+
+    # Custom hash based on content, not identity
+    def __hash__(self):
+        return hash(self.name)
+
+p1 = Person("Alice")
+p2 = Person("Alice")
+
+print(hash(p1) == hash(p2))  # True — same content
+print(p1 is p2)              # False — different objects
+print(p1 == p2)              # True — equal content
+
+# Make unhashable:
+class UnhashablePerson:
+    def __eq__(self, other):
+        return isinstance(other, UnhashablePerson) and self.name == other.name
+    __hash__ = None  # Explicitly unhashable
+
+# u = UnhashablePerson()
+# d = {u: "value"}  # TypeError
+```
+
+## Sets: The Same Implementation
+
+Python sets use the same hash table implementation as dicts — but without values:
+
+```python
+s = {1, 2, 3}
+# Internally: a hash table where each slot stores only the key (not key-value)
+```
+
+This is why sets require hashable elements and why they have O(1) average-case membership testing, insertion, and deletion.
+
+## When Order Wasn't Guaranteed
+
+Python dictionaries maintained insertion order starting with Python 3.7 (officially guaranteed in 3.7+, retroactively in 3.6). Before this, dicts had no guaranteed order. Understanding *why* order was added illuminates the design:
+
+Python 3.6's dict implementation was redesigned to use a compact array for values, which incidentally preserved insertion order. CPython 3.7 made this a language guarantee rather than an implementation detail.
+
+Sets, however, still have **no guaranteed order**:
+
+```python
+s = {"c", "a", "b"}
+print(s)  # May print in any order — do not depend on order
+```
+
+## Reflection Prompts
+
+- If you had a dict with 1 million entries, how many operations on average would Python need to find a key? Why is this different from a list?
+- A colleague wants to use a list as a dict key, arguing that the list's contents will never change. What's wrong with this reasoning?
+
+---
+
+*Layer 2 established: hash table mechanics, collision resolution, hashability constraints, __hash__/__eq__ contract, sets using the same implementation.*

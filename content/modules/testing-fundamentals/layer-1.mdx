@@ -1,0 +1,49 @@
+# Layer 1 — testing-fundamentals
+
+## Concept Framing
+Testing is the practice of verifying that code behaves as expected by running it against controlled inputs and checking the outputs. It is the empirical method applied to software: form a hypothesis (this code should do X), construct an experiment (run the code with Y input), observe the result, and compare it to the expectation. Well-written tests serve as executable documentation and as a safety net against regressions.
+
+## Concrete Familiar Analogies
+- **Quality control on an assembly line**: Each component is tested before installation. A test is a quality control check — does this part meet specifications?
+- **A spell-checker for code**: Spell-check doesn't make writing good prose automatic, but it catches obvious errors. Tests catch obvious logical errors before they reach users.
+- **A fire alarm drill**: You test the alarm system regularly to make sure it works. Software tests are drills — running through expected scenarios to ensure the system responds correctly.
+
+## Key Vocabulary
+- **Unit test**: A test that verifies the behaviour of a single function or small unit of code in isolation.
+- **Assertion**: A statement that checks a condition — `assert result == expected` — raising an AssertionError if false.
+- **Test fixture**: The setup code that prepares the environment for a test (creating test data, establishing connections).
+- **unittest**: Python's built-in testing framework — the module that provides TestCase, assert methods, and test discovery.
+- **Regression**: A bug where new code breaks previously working functionality. Tests guard against regressions.
+
+## Engagement Prompt
+Write a simple function: `def add(a, b): return a + b`. Now write a test: `assert add(2, 3) == 5`. Run it. Now break the function: change `return a + b` to `return a - b`. Run the test again — what happens? Now consider: what would happen if `add("a", "b")` is called — what is the expected behaviour?
+
+## Brief Worked Example
+
+```python
+import unittest
+
+def add(a, b):
+    return a + b
+
+class TestAddFunction(unittest.TestCase):
+    
+    def test_positive_numbers(self):
+        self.assertEqual(add(2, 3), 5)
+    
+    def test_negative_numbers(self):
+        self.assertEqual(add(-1, -1), -2)
+    
+    def test_mixed_numbers(self):
+        self.assertEqual(add(-5, 3), -2)
+    
+    def test_zero(self):
+        self.assertEqual(add(0, 0), 0)
+        self.assertEqual(add(5, 0), 5)
+
+# Running from command line:
+# python -m unittest test_module -v
+```
+
+---
+*Layer 1 established: testing concept, unittest framework, assertions, test structure.*

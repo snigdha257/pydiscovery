@@ -1,0 +1,48 @@
+# Layer 1 — debugging-and-profiling
+
+## Concept Framing
+Debugging is the process of finding and fixing bugs — the gap between what a program does and what it should do. It requires forming hypotheses, designing experiments to test them, and narrowing down the search space through systematic elimination. Profiling is its complement: understanding where a program spends its time and resources, to identify the bottlenecks that matter for performance.
+
+## Concrete Familiar Analogies
+- **A detective investigating a crime**: The crime scene is the failing program; evidence (prints, tracebacks, log files) points to suspects (functions, variables, conditions). Each test eliminates possibilities until only the culprit remains.
+- **A doctor diagnosing by symptoms**: A patient has a fever (program runs slowly), a cough (program returns wrong output). The doctor designs tests (blood tests, X-rays) to narrow down causes.
+- **A mechanic listening to an engine**: A profiler is like a mechanic's stethoscope — it listens to the running program and reports which parts are making noise.
+
+## Key Vocabulary
+- **pdb**: Python's built-in interactive debugger — allows stepping through code line by line, inspecting variables.
+- **Traceback**: The call stack printed when an exception occurs, showing the path of execution that led to the error.
+- **Breakpoint**: A point in code where execution pauses, allowing inspection of program state.
+- **Profiler**: A tool that measures where a program spends its time, producing a report of function-level timings.
+- **cProfile**: Python's standard profiler — reports how many times each function was called and how long each call took.
+
+## Engagement Prompt
+Add `import pdb; pdb.set_trace()` to a function and run the code. When the debugger stops, type `p variable_name` to print a variable. Type `n` for next line, `s` to step into a function call. Type `c` to continue. What happened? Now run: `python -m cProfile -s cumtime my_script.py` on a script — what does the output tell you?
+
+## Brief Worked Example
+
+```python
+# Simple debugging with print
+def broken_sum(numbers):
+    total = 0
+    for i, n in enumerate(numbers):
+        total += n
+        print(f"Step {i}: added {n}, total is now {total}")
+    return total
+
+# Using pdb interactively
+import pdb
+
+def buggy_divide(a, b):
+    pdb.set_trace()  # Execution stops here
+    return a / b
+
+# In pdb: 'n' = next line, 'p a' = print a, 'c' = continue
+# (Execute: buggy_divide(10, 0) to see the debugger in action)
+
+# cProfile usage from command line:
+# python -m cProfile -s cumtime my_script.py
+# Shows: ncalls, tottime, cumtime per function
+```
+
+---
+*Layer 1 established: debugging concept, pdb usage, cProfile profiling basics.*

@@ -1,0 +1,60 @@
+# Layer 2 — strings-and-formatting
+
+## How It Actually Works
+Strings in Python are sequences of Unicode code points — immutable. All string operations return new strings; the original is never modified. At the memory level, a string object stores its characters in a contiguous buffer. Slicing returns a new string referencing a portion of the original's buffer. Python 3 uses Unicode internally, so strings can represent any character from any language.
+
+The three formatting approaches are: %-formatting (legacy), str.format() (Python 2.6+), and f-strings (Python 3.6+). f-strings are the most readable and generally preferred for new code.
+
+## Code Examples with Output
+
+```python
+# String methods — comprehensive set
+s = "  Hello, World!  "
+print(s.strip())           # "Hello, World!" — remove whitespace
+print(s.lower())           # "  hello, world!  "
+print(s.upper())           # "  HELLO, WORLD!  "
+print(s.replace("World", "Python"))  # "  Hello, Python!  "
+
+# Splitting and joining
+csv_line = "apple,banana,cherry"
+print(csv_line.split(","))  # ['apple', 'banana', 'cherry']
+words = ["The", "quick", "brown"]
+print(" ".join(words))      # "The quick brown"
+
+# f-string formatting options
+pi = 3.14159265
+print(f"{pi:.2f}")          # "3.14" — 2 decimal places
+print(f"{pi:>10.2f}")       # "      3.14" — right-aligned in 10-char field
+print(f"{pi:010.2f}")       # "0000003.14" — zero-padded
+print(f"{pi:e}")            # "3.141593e+00" — scientific notation
+
+# String slicing deeply
+s = "Hello, World!"
+print(s[0:5])               # "Hello" — positions 0-4
+print(s[7:])                # "World!" — from position 7 to end
+print(s[::2])               # "Hlo ol!" — every second character
+print(s[::-1])              # "!dlroW ,olleH" — reversed
+
+# Unicode and encoding
+print(len("café"))          # 4 — Unicode characters
+print("café")               # café — actual é character
+emoji = "\U0001F600"
+print(emoji)                # 😀
+```
+
+## Common Patterns
+- **String concatenation**: `"".join([a, b, c])` is faster than `a + b + c` for multiple strings.
+- **Checking string content**: `s.isdigit()`, `s.isalpha()`, `s.isalnum()`, `s.startswith()`, `s.endswith()`.
+- **Multi-line strings**: Triple-quoted `"""..."""` preserves formatting — ideal for docstrings and raw text templates.
+
+## Edge Cases
+- **F-strings and backslashes**: You cannot use backslashes inside `{}` in f-strings. Use a variable: `prefix = r"\n"; f"{prefix}text"` works.
+- **Encoding errors**: `open("file.txt", "w", encoding="utf-8")` — always specify encoding to avoid platform-dependent defaults.
+- **Surrogate characters**: Python's Unicode handling can produce surrogate pairs on Windows.
+
+## Reflection Prompts
+- What is the difference between `s[0]` and `s[0:1]` when the string has multi-byte Unicode characters?
+- Why does `", ".join(["a", "b"])` not produce trailing comma, and how would you join with comma+space that does?
+- What is the difference between `%` formatting and f-strings in terms of when the expression is evaluated?
+---
+*Layer 2 established: string methods, f-string formatting, slicing mechanics, Unicode, encoding.*

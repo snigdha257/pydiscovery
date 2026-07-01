@@ -1,0 +1,71 @@
+# Layer 2 — debugging-and-profiling
+
+## How It Actually Works
+The Python debugger (pdb) implements a read-eval-print loop at the bytecode level — it steps through the program's execution one statement at a time, allowing inspection and modification of variables. The key commands are `n` (next line), `s` (step into function), `c` (continue to next breakpoint), `p` (print variable), `pp` (pretty print), `l` (list source), `w` (where in call stack), `u`/`d` (up/down stack).
+
+cProfile instruments every function call — at the end of execution it prints a table sorted by cumulative time. The cumulative time includes the function's own time (tottime) plus time spent in callees.
+
+## Code Examples with Output
+
+```python
+# pdb commands — programmatic breakpoint
+import pdb
+
+def buggy(numbers):
+    total = 0
+    for n in numbers:
+        pdb.set_trace()  # Stops here — interact in REPL
+        total += n
+    return total
+
+# Better: use breakpoint() (Python 3.7+) — respects $EDITOR and $PYTHONBREAKPOINT
+
+# cProfile usage
+import cProfile
+import pstats
+from io import StringIO
+
+def slow_function():
+    import time
+    result = 0
+    for i in range(10000):
+        result += sum(range(i))  # Nested loops = O(n²)
+    return result
+
+profiler = cProfile.Profile()
+profiler.enable()
+slow_function()
+profiler.disable()
+
+# Print to string
+s = StringIO()
+stats = pstats.Stats(profiler, stream=s)
+stats.sort_stats("cumulative")
+stats.print_stats(10)  # Top 10
+print(s.getvalue())
+
+# Line profiler — pip install line_profiler
+# @profile decorator from line_profiler
+# Run: kernprof -l -v script.py
+
+# Memory profiler — pip install memory_profiler
+# @profile decorator from memory_profiler
+# Run: python -m memory_profiler script.py
+```
+
+## Common Patterns
+- **ipdb**: Enhanced pdb with IPython features (tab completion, syntax highlighting).
+- **post-mortem debugging**: `pdb.pm()` enters the debugger at the point of an unhandled exception.
+- **Conditional breakpoints**: `pdb.set_trace()` replaced by `breakpoint()` with `$PYTHONBREAKPOINT` env var.
+
+## Edge Cases
+- **Debugging optimised code**: Python's `-O` flag removes assert statements and `__debug__` blocks; debugging optimised code may behave differently.
+- **Multithreaded code**: pdb's `w` shows all threads — use `threading` command to switch.
+- **sys.settrace**: The underlying mechanism for all tracing — every line of Python calls the trace function.
+
+## Reflection Prompts
+- When profiling shows that a function has high cumulative time but low tottime — what does this tell you?
+- What is the difference between `pdb.set_trace()` and `breakpoint()`? Why is breakpoint preferred?
+- Why does adding print statements sometimes "fix" a bug — what does this reveal about debugging observation effects?
+---
+*Layer 2 established: pdb commands, cProfile, line profiler, post-mortem debugging, sys.settrace.*

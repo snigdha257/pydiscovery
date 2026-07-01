@@ -1,0 +1,245 @@
+# Layer 3 — error-handling
+
+## Philosophical / Historical Connection
+
+Descartes' *Discourse on the Method* (1637) opens with a strategy for scientific inquiry: distrust everything that can possibly be false, verify each step before proceeding, and break complex problems into the simplest possible parts. This method of *systematic doubt* is the philosophical ancestor of defensive programming. Python's exception system is its engineering realisation: a structured mechanism for labelling the ways a program can go wrong, propagating those labels up the call stack, and giving each level the opportunity to decide how to respond.
+
+The key move is the same as Descartes': don't pretend failures can't happen. Pretend they always will, and build accordingly. A program that handles exceptions gracefully has internalised Descartes' lesson: it knows that the map is not the territory, and it plans for the discrepancy.
+
+## Real-World Applications
+
+Sophisticated error handling involves more than try/except. It requires thinking about errors as part of the program's *interface* — things that callers can and should be expected to handle:
+
+```python
+from typing import Callable, TypeVar, Optional, Generic
+from dataclasses import dataclass
+import traceback
+import logging
+
+# Result type — explicit error handling without exceptions for domain logic
+T = TypeVar('T')
+E = TypeVar('E')
+
+@dataclass(frozen=True)
+class Result(Generic[T]):
+    """Explicit result type — makes error handling a type-level concern."""
+    _ok: Optional[T] = None
+    _err: Optional[str] = None
+    
+    @property
+    def is_ok(self) -> bool: return self._err is None
+    @property
+    def is_err(self) -> bool: return self._err is not None
+    
+    def unwrap(self) -> T:
+        if self._err: raise ValueError(f"Result is Err: {self._err}")
+        return self._ok
+    
+    def unwrap_or(self, default: T) -> T:
+        return self._ok if self._ok is not None else default
+    
+    def map(self, fn: Callable[[T], T]) -> "Result[T]":
+        if self._err: return self
+        return Result(_ok=fn(self._ok))
+    
+    def flat_map(self, fn: Callable[[T], "Result[T]"]) -> "Result[T]":
+        if self._err: return self
+        return fn(self._ok)
+
+def safe_parse_int(s: str) -> Result[int]:
+    try:
+        return Result(_ok=int(s))
+    except ValueError as e:
+        return Result(_err=f"Cannot parse {s!r} as int: {e}")
+
+def safe_divide(a: float, b: float) -> Result[float]:
+    if b == 0:
+        return Result(_err="Division by zero")
+    return Result(_ok=a / b)
+
+def parse_and_divide(a_str: str, b_str: str) -> Result[float]:
+    return (safe_parse_int(a_str)
+        .flat_map(lambda a: 
+            safe_parse_int(b_str)
+            .flat_map(lambda b: 
+                safe_divide(float(a), float(b)))))
+
+print(parse_and_divide("10", "2"))    # Result(_ok=5.0, _err=None)
+print(parse_and_divide("10", "0"))    # Result(_ok=None, _err='Division by zero')
+print(parse_and_divide("abc", "2"))   # Result(_ok=None, _err="Cannot parse 'abc' as int: ...")
+
+# Exception chaining — preserving the causal chain
+def read_config(path: str) -> dict:
+    """Demonstrates exception chaining — both implicit and explicit."""
+    try:
+        with open(path) as f:
+            import json
+            return json.load(f)
+    except FileNotFoundError:
+        # Explicit chaining: the ConfigNotFoundError is caused by FileNotFoundError
+        raise ConfigError(f"Configuration file not found: {path}") from None  # Suppress chain
+    except json.JSONDecodeError as e:
+        # Implicit chaining: original exception preserved automatically
+        raise ConfigError(f"Invalid JSON in config file {path}: {e}") from e
+
+class ConfigError(Exception):
+    pass
+
+# Custom exception hierarchy — precise error typing
+class AppError(Exception):
+    """Base exception for the application — allows catching all app errors with one except."""
+    pass
+
+class ValidationError(AppError):
+    """Raised when input data fails validation."""
+    pass
+
+class ProcessingError(AppError):
+    """Raised when processing fails for non-validation reasons."""
+    pass
+
+class ResourceError(AppError):
+    """Raised when a required resource is unavailable."""
+    pass
+
+def process_user_data(data: dict) -> str:
+    if not isinstance(data, dict):
+        raise ValidationError("Data must be a dictionary")
+    
+    if "email" not in data:
+        raise ValidationError("Missing required field: email")
+    
+    if "@" not in data["email"]:
+        raise ValidationError(f"Invalid email address: {data['email']!r}")
+    
+    # Simulate processing
+    try:
+        result = f"Processed: {data['email']}"
+    except Exception as e:
+        raise ProcessingError(f"Processing failed: {e}") from e
+    
+    return result
+
+# Exception handling with selective catching
+try:
+    result = process_user_data({"email": "alice@example.com"})
+except ValidationError as e:
+    print(f"Validation failed: {e}")
+except ProcessingError as e:
+    print(f"Processing error: {e}")
+    traceback.print_exc()
+except AppError as e:
+    print(f"App error: {e}")
+```
+
+Exception chaining — using `raise ... from e` or implicit chaining — is essential for debugging. Without chaining, when a high-level error surfaces (e.g., "configuration invalid"), you lose access to the root cause (e.g., "file not found"). With chaining, the full causal chain is preserved in `__cause__` and `__context__`.
+
+## Why It Matters
+
+Descartes' method was about *rigour in the face of uncertainty*. The world does not always cooperate with your plans; programs must handle the same reality. A program that crashes on unexpected input is not more correct than one that handles it gracefully — it is simply less useful. The question is not "how do I prevent all errors?" but "how do I handle errors systematically so that callers can respond appropriately?"
+
+The `Result` type represents a different philosophy: instead of exceptions, use explicit return types that make failure a *expected* possibility. This is common in languages like Rust and Haskell, and growing in Python. The trade-off is verbosity versus explicitness: `Result` makes failure visible in the type system, but requires more handling code at every call site.
+
+## Advanced Patterns
+
+```python
+import warnings
+import logging
+from contextlib import suppress
+from typing import Callable, TypeVar, Generic
+import functools
+
+T = TypeVar('T')
+
+class ErrorAccumulator:
+    """Collect errors rather than failing on the first one — for batch operations."""
+    
+    def __init__(self):
+        self.errors: list[tuple[str, Exception]] = []
+    
+    def try_(self, operation: Callable, *args, operation_name: str = None, **kwargs):
+        """Try an operation, accumulating errors instead of raising."""
+        name = operation_name or getattr(operation, '__name__', '<unknown>')
+        try:
+            return operation(*args, **kwargs)
+        except Exception as e:
+            self.errors.append((name, e))
+            return None
+    
+    def has_errors(self) -> bool:
+        return len(self.errors) > 0
+    
+    def report(self) -> str:
+        if not self.errors:
+            return "No errors."
+        lines = [f"Errors in {len(self.errors)} operations:"]
+        for name, exc in self.errors:
+            lines.append(f"  {name}: {type(exc).__name__}: {exc}")
+        return "\n".join(lines)
+
+# Using warnings for recoverable issues
+def process_data_with_warnings(data: list[dict]) -> list[dict]:
+    """Process data, emitting warnings for recoverable issues rather than failing."""
+    results = []
+    
+    for i, item in enumerate(data):
+        try:
+            # Validate and transform
+            if "name" not in item:
+                warnings.warn(f"Item {i}: missing 'name', skipping", UserWarning)
+                continue
+            results.append({"name": item["name"].strip(), "id": item.get("id", i)})
+        except Exception as e:
+            warnings.warn(f"Item {i}: unexpected error: {e}", RuntimeWarning)
+    
+    return results
+
+# Suppressing exceptions you explicitly want to ignore
+def safe_get(d: dict, key: str, default=None):
+    """Use suppress() for explicitly ignored exceptions — clearest signal of intent."""
+    with suppress(KeyError, TypeError):
+        return d[key]
+    return default
+
+# Retry with exception type filtering
+MAX_RETRIES = 3
+
+def retry_operation(func: Callable[[], T], 
+                   on_exceptions: tuple = (Exception,),
+                   max_retries: int = MAX_RETRIES) -> T:
+    """Retry an operation, catching only specific exception types."""
+    last_exception = None
+    for attempt in range(max_retries):
+        try:
+            return func()
+        except on_exceptions as e:
+            last_exception = e
+            if attempt < max_retries - 1:
+                import time
+                wait = 2 ** attempt
+                logging.warning(f"Attempt {attempt+1} failed: {e}. Retrying in {wait}s...")
+                time.sleep(wait)
+    raise last_exception
+
+# Context manager that captures exceptions
+from contextlib import contextmanager
+
+@contextmanager
+def exception_context(message: str, reraise: bool = True):
+    """Add context to any exception raised within the block."""
+    try:
+        yield
+    except Exception as e:
+        raise type(e)(f"{message}: {e}") from e if reraise else None
+```
+
+The `ErrorAccumulator` pattern is particularly valuable in batch processing: rather than failing on the first bad item and losing all the work done before, you process everything, collect the errors, and report them at the end. This is the production equivalent of Descartes' method — systematic, complete, and informative.
+
+## Reflection Prompts
+
+- Descartes advocated breaking complex problems into simple parts. How does Python's exception hierarchy embody this principle? What are the consequences of a flat exception hierarchy where all errors are just `Exception`?
+- EAFP ("Easier to Ask Forgiveness than Permission") versus LBYL ("Look Before You Leap") represents a philosophical stance about knowledge. EAFP says "try and see what happens"; LBYL says "check first." What does this tell us about the relationship between certainty and performance in programming?
+- The `Result` type makes errors explicit in the return type but requires more handling code. Is this trade-off worth it for domain logic? When should you prefer exceptions over explicit `Result` types?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*

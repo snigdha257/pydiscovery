@@ -1,0 +1,51 @@
+# Layer 1 — duck-typing
+
+## Concept Framing
+Duck typing is Python's approach to type-checking at runtime: rather than asking "what type is this object?" Python asks "what can this object do?" If it has a `__len__` method, it can be measured. If it has `__iter__`, it can be looped over. The name comes from the proverb: "if it walks like a duck and quacks like a duck, it's a duck" — behaviour is what matters, not category.
+
+## Concrete Familiar Analogies
+- **A universal remote**: It doesn't matter if your TV is Samsung or LG — if the remote sends the right infrared signals, the TV responds. The remote cares about behaviour (infrared commands), not the TV's brand (type).
+- **A power outlet**: Any device that provides the right voltage and current through the correct plug shape works, regardless of what device it is. The outlet cares about the behaviour contract, not the device's internal design.
+- **A key in a lock**: If the key's teeth match the pin pattern, the lock opens — regardless of whether the key is brass, steel, or plastic. The mechanism cares about shape (interface), not material (type).
+
+## Key Vocabulary
+- **Protocol**: An informal interface defined by the methods an object supports, not by explicit declaration. Python's "protocol" for iteration is having `__iter__` and `__next__`.
+- **Interface**: The set of methods and attributes an object exposes to callers — what other code can interact with.
+- **Structural typing**: Type checking based on the methods/attributes an object has, not its class name or inheritance hierarchy.
+- **EAFP (Easier to Ask Forgiveness than Permission)**: Pythonic style of attempting operations and handling failures, rather than checking types beforehand.
+- **LBYL (Look Before You Leap)**: Checking preconditions (type, existence) before attempting an operation.
+
+## Engagement Prompt
+Both a list and a string have a `len()` function. Try: `len([1, 2, 3])` and `len("abc")`. Both work, even though lists and strings are completely different types. What shared behaviour are they exhibiting? Now try: `[1, 2, 3] + "abc"` — does this work? Why or why not, if both have length?
+
+## Brief Worked Example
+
+```python
+# Both behave like sequences — duck typing in action
+def print_all(items):
+    for item in items:      # iterates if __iter__ exists
+        print(item)
+
+print_all([1, 2, 3])   # Works — list has __iter__
+print_all("abc")        # Works — string has __iter__
+
+# The 'file-like object' protocol
+# Any object with .read() method can be used where files are expected
+def read_content(source):
+    return source.read()  # Doesn't care if source is file, StringIO, or custom
+
+# Built-in len() works on anything with __len__
+print(len("hello"))     # 5
+print(len([1, 2, 3]))  # 3
+print(len({'a': 1}))    # 1
+
+# EAFP style — try it, handle the error
+def safe_get_length(obj):
+    try:
+        return len(obj)
+    except TypeError:
+        return "Object has no length"
+```
+
+---
+*Layer 1 established: duck typing philosophy, protocols, EAFP vs LBYL.*

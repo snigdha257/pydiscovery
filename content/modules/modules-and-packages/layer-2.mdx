@@ -1,0 +1,57 @@
+# Layer 2 — modules-and-packages
+
+## How It Actually Works
+When Python imports a module, it first checks `sys.modules` — a cache of already-imported modules. If not found, it creates a new module object, stores it in `sys.modules`, then executes the module's code. This means circular imports (A imports B, B imports A) partially work — the first module gets a partial definition before the second module tries to use it.
+
+The import system uses a configurable path (`sys.path`) to locate modules. `sys.path` is initialised from: the script's directory, PYTHONPATH entries, and installation-dependent defaults. Packages are directories with `__init__.py` — when a package is imported, its `__init__.py` executes first.
+
+## Code Examples with Output
+
+```python
+# Module caching — the same object every time
+import collections
+import collections as col
+print(col is collections)  # True
+
+# Relative imports within a package
+# In mypackage/submodule.py:
+# from . import sibling_module       # imports mypackage/sibling_module.py
+# from .. import parent_module       # imports parent of mypackage
+# from .utils import helper          # imports mypackage/utils.py
+
+# All imports resolve to sys.modules entries
+import sys
+print(list(sys.modules.keys())[:5])
+# [..., 'sys', 'builtins', 'collections', ...]
+
+# __all__ controls what 'from module import *' imports
+# In mymodule.py:
+# __all__ = ['public_func', 'PublicClass']
+# private_func and _PrivateClass are excluded from star import
+
+# Lazy importing for performance
+def get_heavy_module():
+    import sys
+    if 'heavy' not in sys.modules:
+        # Import only when actually needed
+        import heavy
+    return sys.modules['heavy']
+```
+
+## Common Patterns
+- **Lazy imports**: Import modules inside functions rather than at module top level to defer loading cost.
+- **Conditional imports**: `try: import lxml except ImportError: import xml.etree.ElementTree as ET`.
+- **Re-exporting from __init__.py**: In `__init__.py`, `from .submodule import *` re-exports submodule contents.
+- **Namespace packages**: Packages split across multiple directories (PEP 420) — no `__init__.py` needed.
+
+## Edge Cases
+- **Circular imports**: A imports B, B imports A — the first import gets a partially-loaded A.
+- **import vs from**: `import X` adds X to the current namespace; `from X import Y` adds Y directly.
+- **Shadowing builtins**: Never name a module the same as a builtin (e.g., `collections.py`) — it shadows the standard library.
+
+## Reflection Prompts
+- What happens if module A imports B, and B imports A, and A tries to use something from B that hasn't been defined yet?
+- What is the difference between `import pkg` and `from pkg import submodule` in terms of namespace?
+- When might you use `__all__`? What are the trade-offs of controlling the star-import namespace?
+---
+*Layer 2 established: sys.modules, import path, circular imports, __all__, relative imports.*

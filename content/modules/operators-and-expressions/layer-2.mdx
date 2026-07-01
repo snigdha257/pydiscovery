@@ -1,0 +1,55 @@
+# Layer 2 — operators-and-expressions
+
+## How It Actually Works
+Python's operator precedence follows a well-defined hierarchy. The highest-precedence operators (function calls, indexing, attribute access) are evaluated first, then arithmetic operators, then comparisons, then boolean operators, and finally assignment. The complete precedence table is documented in the Python language reference. When in doubt, parentheses make intent clear.
+
+Short-circuit evaluation applies to `and` and `or`: `A and B` returns A if A is falsy, otherwise returns B. `A or B` returns A if A is truthy, otherwise returns B. This enables common patterns like `x = fallback_value or default`.
+
+## Code Examples with Output
+
+```python
+# Operator precedence demonstration
+print(2 + 3 * 4)       # 14, not 20 — * binds tighter than +
+print((2 + 3) * 4)     # 20
+
+# Chained comparisons with short-circuit
+print(1 < 2 < 3)       # True — (1 < 2) and (2 < 3)
+print(1 < 3 < 2)       # False — (1 < 3) is True, but (3 < 2) is False
+
+# is vs == — identity vs equality
+a = [1, 2, 3]
+b = [1, 2, 3]
+print(a == b)          # True — same values
+print(a is b)          # False — different objects in memory
+c = b
+print(c is b)          # True — same object
+
+# Bitwise operators
+print(5 & 3)           # 1  — 0101 & 0011 = 0001
+print(5 | 3)           # 7  — 0101 | 0011 = 0111
+print(5 ^ 3)           # 6  — 0101 ^ 0011 = 0110
+print(~5)              # -6 — bitwise NOT (two's complement)
+
+# Walrus operator (:=) — assignment in expressions
+if (n := len(data := input("Enter data: "))) > 5:
+    print(f"'{data}' is {n} chars — too long!")
+```
+
+## Common Patterns
+- **Default value with or**: `name = user_input or "Anonymous"` — uses "Anonymous" if user_input is falsy.
+- **Conditional assignment**: `x = A if condition else B` — one-line conditional assignment.
+- **Multiple comparisons**: `18 <= age < 65` reads like mathematical notation.
+- **Floor division for rounding**: `7 // 2 = 3` (not 3.5) — drops the fractional part.
+
+## Edge Cases
+- **Division by zero**: Raises ZeroDivisionError — Python does not return infinity or NaN.
+- **Floating-point precision**: `0.1 + 0.2 != 0.3` due to IEEE 754 representation. Use `math.isclose()` for comparisons.
+- **Integer overflow**: Python integers are arbitrary precision — they grow to accommodate any value.
+- **Boolean operators returning operands**: `0 or "default"` returns `"default"`, not True/False.
+
+## Reflection Prompts
+- In `x or y`, what is returned if both x and y are falsy? What does this reveal about short-circuit semantics?
+- Why does `True == 1` evaluate to True but `True is 1` evaluates to False?
+- What is the value of `1 < 2 == True`? Trace through Python's operator precedence to determine this.
+---
+*Layer 2 established: operator precedence table, short-circuit semantics, is vs ==, walrus operator.*

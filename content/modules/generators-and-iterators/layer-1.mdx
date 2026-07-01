@@ -1,0 +1,115 @@
+# Layer 1 — generators-and-iterators
+
+## What Is Lazy Evaluation?
+
+Most Python code is **eager** — every expression is evaluated immediately:
+
+```python
+result = [n ** 2 for n in range(10 ** 6)]  # All one million squares computed immediately
+```
+
+A generator is **lazy** — it computes nothing until you ask for the next value:
+
+```python
+def squares():
+    for n in range(10 ** 6):
+        yield n ** 2  # Computed one at a time, on demand
+
+result = squares()  # Nothing computed yet
+print(next(result))  # 0 — first value computed only here
+print(next(result))  # 1 — second value computed only when requested
+```
+
+The difference: a list holds all values in memory; a generator holds only its current state and the code to produce the next value.
+
+## The Iterator Protocol
+
+Python sequences work via the **iterator protocol**:
+
+```python
+it = iter("abc")  # Get an iterator from an iterable
+print(next(it))   # 'a'
+print(next(it))   # 'b'
+print(next(it))   # 'c'
+print(next(it))   # StopIteration — iterator exhausted
+```
+
+`iter()` calls `__iter__()` on the object; `next()` calls `__next__()`. An object that implements `__next__()` is an **iterator**. A generator function (using `yield`) automatically implements this protocol.
+
+## Generator Functions
+
+Any function containing `yield` is a generator function — it returns a generator object when called:
+
+```python
+def count_up(to):
+    n = 1
+    while n <= to:
+        yield n
+        n += 1
+
+counter = count_up(3)
+print(type(counter))  # <class 'generator'>
+print(list(counter))  # [1, 2, 3]
+```
+
+The generator function does not execute when called — it returns a generator object. Execution happens only when `next()` is called on the generator.
+
+## Turing's Finite Machine, Python's Generator
+
+Turing's 1936 paper showed that a finite machine with finite memory can produce an infinite sequence of outputs, one at a time. Python generators are the concrete expression of this in a high-level language:
+
+```python
+def all_even():
+    """An infinite sequence of even numbers — like a Turing machine running forever."""
+    n = 0
+    while True:
+        yield n
+        n += 2
+
+evens = all_even()
+for _ in range(5):
+    print(next(evens))  # 0, 2, 4, 6, 8 — infinite sequence, finite memory
+```
+
+The generator's state is just `n` — two integers, regardless of how many values have been or will be produced.
+
+## `next()` with a Default
+
+`next()` accepts a second argument that is returned if the iterator is exhausted:
+
+```python
+def items():
+    yield 1
+    yield 2
+
+it = items()
+print(next(it, None))  # 1
+print(next(it, None))  # 2
+print(next(it, None))  # None — no StopIteration raised
+```
+
+This is useful for graceful fallbacks when you don't know the length of the iterator.
+
+## Generator Expressions
+
+Like list comprehensions, but for generators — **generator expressions** are lazy:
+
+```python
+# List comprehension — eager, full list in memory
+squares_list = [x ** 2 for x in range(1000000)]  # ~8 MB in memory
+
+# Generator expression — lazy, constant memory
+squares_gen = (x ** 2 for x in range(1000000))   # ~a few bytes in memory
+
+print(next(squares_gen))  # 0
+print(next(squares_gen))  # 1
+```
+
+## Reflection Prompts
+
+- What is the difference between `def gen(): yield 1` and `def gen(): return 1`? What does the first return?
+- Turing's machine needs an "infinite tape." What is Python's equivalent of the infinite tape in a generator function?
+
+---
+
+*Layer 1 established: eager vs. lazy, iterator protocol, generator functions, generator expressions, `next()` with defaults.*

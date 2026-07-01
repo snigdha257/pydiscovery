@@ -1,0 +1,49 @@
+# Layer 1 — modules-and-packages
+
+## Concept Framing
+A module is a single Python file; a package is a directory of Python files (modules) organised as a unit. Modules are Python's way of organising code into manageable, reusable units. Rather than putting all your code in one file, you distribute it across multiple files, each representing a logical unit of functionality, and import what you need.
+
+## Concrete Familiar Analogies
+- **A library's organisation**: A library has sections (packages) and individual books (modules). You go to the Mathematics section, then find the specific book you need. Python's import system works identically: `from collections import Counter` means "from the collections package, import the Counter module."
+- **A toolbox with labelled drawers**: Each drawer (package) contains related tools (modules). The toolbox doesn't contain every tool in one heap — organisation by category makes tools findable.
+- **A recipe book with chapters**: The Desserts chapter (package) contains recipes (modules) for pies, cakes, and cookies. The chapter groups related items.
+
+## Key Vocabulary
+- **Module**: A single `.py` file containing Python code — variables, functions, and classes that can be imported.
+- **Package**: A directory containing an `__init__.py` file and one or more module files, forming a namespace for related modules.
+- **Import**: The statement that makes a module's contents available in the current file.
+- **`__init__.py`**: The file that marks a directory as a Python package and can perform package-level initialisation.
+- **Namespace**: The collection of names currently defined in a scope, including imported module names.
+
+## Engagement Prompt
+Create two files: `greetings.py` with `def hello(): print("Hello!")` and `main.py` with `import greetings; greetings.hello()`. Run `main.py`. What happened? Now add `from greetings import hello; hello()` to `main.py` — what changed? Now create a folder `utils` with an `__init__.py` inside and a `math_helpers.py` file. Can you import from `utils.math_helpers`?
+
+## Brief Worked Example
+
+```python
+# Import a standard library module
+import random
+print(random.randint(1, 10))  # Random integer 1-10
+
+# Import specific items
+from datetime import datetime, timedelta
+now = datetime.now()
+print(now + timedelta(days=7))  # Date one week from now
+
+# Rename on import to avoid collision
+import statistics as stats
+data = [1, 2, 2, 3, 4, 4, 5]
+print(stats.mean(data))  # Average: 3
+
+# Check what's available in a module
+import math
+print(dir(math))  # Lists all functions/attributes in math module
+
+# Relative imports within a package
+# In package/submodule.py:
+# from . import another_module       # same package
+# from .. import parent_module       # parent package
+```
+
+---
+*Layer 1 established: modules, packages, import statements, namespace management.*

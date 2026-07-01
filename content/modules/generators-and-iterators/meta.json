@@ -1,0 +1,43 @@
+{
+  "moduleId": "generators-and-iterators",
+  "tier": 4,
+  "title": "Generators and Iterators — Lazy Evaluation and the Art of Producing Without Storing",
+  "philosophyAnchor": {
+    "thinker": "Alan Turing",
+    "work": "On Computable Numbers, with an Application to the Entscheidungsproblem",
+    "year": 1936,
+    "connection": "Turing's machine produces outputs one step at a time without ever 'storing' the infinite sequence it can generate. A Python generator functions exactly the same way: it maintains only its current state, yielding one value per request, never holding the full sequence. Turing's finite-state-machine model is the theoretical foundation for lazy evaluation in Python.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [
+    2,
+    3,
+    4,
+    5
+  ],
+  "vygotskyZone": {
+    "min": 3,
+    "max": 5
+  },
+  "prerequisiteModules": [
+    "control-flow",
+    "dicts-and-sets"
+  ],
+  "estimatedDurationMinutes": {
+    "layer1": 35,
+    "layer2": 50,
+    "layer3": 75
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Generators as finite-state machines: each yield is a state transition",
+    "feynman": "Explaining lazy evaluation through the 'just-in-time delivery' analogy",
+    "darwin": "Generators as evolution: each generation builds on the previous without storing all ancestors"
+  },
+  "socraticQuestions": [
+    "Turing's machine has finite memory but can produce an infinite sequence. How does a Python generator achieve this? What state does it actually keep?",
+    "What is the difference between 'eager' evaluation (building a full list) and 'lazy' evaluation (yielding one at a time)? When does each make sense?",
+    "Why can you only iterate a generator once? What would it mean to iterate it twice?",
+    "How does the iterator protocol ('__iter__' and '__next__') connect to Turing's model of computation?"
+  ]
+}

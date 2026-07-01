@@ -1,0 +1,154 @@
+# Layer 2 — sql-advanced
+
+## How It Actually Works
+
+Layer 1 covered JOIN types, subqueries, window functions, and CTEs. Layer 2 goes deeper into query optimisation, the mechanics of indexes, and how the query planner makes decisions — plus advanced patterns like recursive CTEs and row-level security concepts.
+
+**Indexes**: An index on a column (or set of columns) creates a data structure (B-tree in SQLite) that makes `WHERE col = value` lookups fast — O(log n) instead of O(n). Without an index, the database does a *full table scan*: every row is read and checked. Indexes speed reads but slow writes (INSERT/UPDATE) because the index must be updated too.
+
+**Query planner**: SQLite's query planner examines a query and decides the access order and join method. Key decisions: (1) which index to use, (2) the order of joining tables, (3) whether to use a nested loop join, hash join, or merge join. `EXPLAIN QUERY PLAN` shows what the planner chose. If you see "SCAN TABLE" it means full table scan; "SEARCH TABLE USING INDEX" means index was used.
+
+**Recursive CTEs**: A CTE that references itself — used for hierarchical data (org charts, file systems, graph traversal). The recursive part has a base case (anchor member) and a recursive case. SQLite evaluates these iteratively until no new rows are produced.
+
+## Code Examples with Output
+
+```sql
+-- Example 1: EXPLAIN QUERY PLAN — seeing what the planner does
+EXPLAIN QUERY PLAN
+SELECT * FROM books WHERE author = 'George Orwell';
+-- SCAN books (full table scan — no index on author)
+
+CREATE INDEX idx_books_author ON books(author);
+EXPLAIN QUERY PLAN
+SELECT * FROM books WHERE author = 'George Orwell';
+-- SEARCH books USING INDEX idx_books_author (index used)
+
+-- Example 2: Recursive CTE — organisational hierarchy
+WITH RECURSIVE org_chart AS (
+    -- Anchor: CEO (reports_to NULL)
+    SELECT id, name, manager_id, 0 AS depth
+    FROM employees
+    WHERE manager_id IS NULL
+
+    UNION ALL
+
+    -- Recursive: employees whose manager is already in the result
+    SELECT e.id, e.name, e.manager_id, oc.depth + 1
+    FROM employees e
+    JOIN org_chart oc ON e.manager_id = oc.id
+)
+SELECT name, manager_id, depth FROM org_chart
+ORDER BY depth, name;
+-- Returns: CEO (depth 0), direct reports (depth 1), their reports (depth 2), etc.
+
+-- Example 3: Window function — running total, lag, and percentiles
+SELECT
+    month,
+    revenue,
+    SUM(revenue) OVER (ORDER BY month ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_total,
+    LAG(revenue, 1) OVER (ORDER BY month) AS prev_month,
+    revenue - LAG(revenue, 1) OVER (ORDER BY month) AS month_over_month_change,
+    ROUND(revenue * 100.0 / SUM(revenue) OVER (), 1) AS pct_of_total
+FROM monthly_sales
+ORDER BY month;
+
+-- month | revenue | running_total | prev_month | month_over_month_change | pct_of_total
+-- -------|---------|---------------|------------|-------------------------|-------------
+-- Jan   | 10000   | 10000         | NULL       | NULL                    | 16.7
+-- Feb   | 12000   | 22000         | 10000      | 2000                    | 20.0
+-- Mar   | 11000   | 33000         | 12000      | -1000                   | 18.3
+
+-- Example 4: Complex CTE with multiple stages
+WITH
+-- Stage 1: Identify high-value customers (total spend > 1000)
+high_value AS (
+    SELECT customer_id, SUM(amount) AS total
+    FROM orders
+    GROUP BY customer_id
+    HAVING SUM(amount) > 1000
+),
+-- Stage 2: Get their latest order date
+latest_orders AS (
+    SELECT o.customer_id, MAX(o.order_date) AS last_date
+    FROM orders o
+    JOIN high_value hv ON o.customer_id = hv.customer_id
+    GROUP BY o.customer_id
+),
+-- Stage 3: Churn risk — no orders in last 90 days
+at_risk AS (
+    SELECT hv.customer_id, hv.total
+    FROM high_value hv
+    LEFT JOIN latest_orders lo ON hv.customer_id = lo.customer_id
+    WHERE lo.last_date < DATE('now', '-90 days')
+       OR lo.last_date IS NULL
+)
+SELECT * FROM at_risk;
+```
+
+```python
+# Python equivalent of the recursive CTE
+import sqlite3
+
+conn = sqlite3.connect(":memory:")
+conn.executescript("""
+    CREATE TABLE employees (id, name, manager_id);
+    INSERT INTO employees VALUES
+        (1, 'Alice (CEO)', NULL),
+        (2, 'Bob (CTO)', 1),
+        (3, 'Carol (Eng)', 2),
+        (4, 'Dave (Sales)', 1),
+        (5, 'Eve (Sales)', 4),
+        (6, 'Frank (Eng)', 2);
+""")
+
+def get_org_chart(conn):
+    cursor = conn.cursor()
+    query = """
+    WITH RECURSIVE org_chart AS (
+        SELECT id, name, manager_id, 0 AS depth
+        FROM employees WHERE manager_id IS NULL
+        UNION ALL
+        SELECT e.id, e.name, e.manager_id, oc.depth + 1
+        FROM employees e
+        JOIN org_chart oc ON e.manager_id = oc.id
+    )
+    SELECT name, depth FROM org_chart ORDER BY depth"""
+    for row in cursor.execute(query):
+        print("  " * row[1] + row[0])
+
+get_org_chart(conn)
+```
+
+**Output:**
+```
+Alice (CEO)
+  Bob (CTO)
+    Carol (Eng)
+    Frank (Eng)
+  Dave (Sales)
+    Eve (Sales)
+```
+
+## Common Patterns
+
+**Pattern 1: The N+1 query problem and its fix**
+N+1: fetch a list (1 query), then for each item fetch related data (N queries). Fix: use a JOIN or a CTE that fetches everything in one query, then group in Python. This is the most common SQL performance anti-pattern.
+
+**Pattern 2: Temporary tables for multi-stage aggregation**
+When a query becomes too complex to express in one SELECT, use a CTE to create named intermediate results — the database materialises them, and subsequent CTEs reference them. SQLite materialises CTEs that contain aggregate, limit, or offset.
+
+**Pattern 3: DISTINCT ON (not in SQLite, but in PostgreSQL)**
+SQLite doesn't support `DISTINCT ON`. To get the first row per group, use `ROW_NUMBER() OVER (PARTITION BY col ORDER BY ordering_col)` in a CTE or subquery, then select where `rn = 1`.
+
+## Edge Cases
+
+- **SQLite index scope**: SQLite indexes are per-database-file. A temporary index (`CREATE TEMP INDEX`) is dropped when the connection closes. Composite indexes use the leftmost prefix — an index on `(a, b)` speeds up queries filtering on `a` or `(a, b)`, but not `b` alone.
+- **Window functions and NULL**: `NULLS FIRST` and `NULLS LAST` are not supported in SQLite's `ORDER BY`. Use `CASE WHEN col IS NULL THEN 0 ELSE 1 END, col` as a workaround.
+- **Recursive CTE infinite loops**: A recursive CTE with no termination condition loops forever. SQLite has a `LIMIT` (default 1000 rows) that terminates the iteration. For deep hierarchies, increase `LIMIT` or add an explicit depth guard.
+- **JOIN without ON**: `CROSS JOIN` is the only JOIN without an ON clause — it produces the Cartesian product (every row of left × every row of right). This is rarely what you want but is occasionally useful for generating test data.
+
+## Reflection Prompts
+
+1. A query that used to take 0.1 seconds now takes 5 seconds after you added 1 million rows to a table. `EXPLAIN QUERY PLAN` shows "SCAN TABLE". What changed, and what are your options for fixing it?
+2. You write a recursive CTE to traverse a tree structure. It returns only 1000 rows and then stops even though the tree has more nodes. What SQLite mechanism is causing this, and how do you raise the limit or add a depth limit?
+3. A LEFT JOIN returns more rows than the left table has. How is this possible, and what does this tell you about the data or the join condition?

@@ -1,0 +1,40 @@
+{
+  "moduleId": "error-handling",
+  "tier": 2,
+  "title": "Error Handling: The Cartography of Failure",
+  "philosophyAnchor": {
+    "thinker": "Rene Descartes",
+    "work": "Discourse on the Method",
+    "year": 1637,
+    "connection": "Descartes' method of systematic doubt — to distrust what could possibly be false, to verify each step before proceeding — is the philosophical ancestor of defensive programming. Python's exception system is the engineering embodiment of this: a structured way of mapping the terrain of failure, labeling each hazard, and deciding how to respond when encountered.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [
+    2,
+    3,
+    4
+  ],
+  "vygotskyZone": {
+    "min": 1,
+    "max": 3
+  },
+  "prerequisiteModules": [
+    "functions-and-scope"
+  ],
+  "estimatedDurationMinutes": {
+    "layer1": 30,
+    "layer2": 50,
+    "layer3": 70
+  },
+  "spacedReviewTriggerDays": 14,
+  "themeVariants": {
+    "turing": "Error handling as the halt condition — the mechanism by which a computation terminates abnormally when an irreducible state is reached.",
+    "feynman": "Experimental physics and error handling share the same spirit: you design the apparatus expecting things to go wrong, and build in ways to detect and record every failure mode.",
+    "darwin": "Exceptions as mutations in program flow — some are lethal and terminate the organism, others are survivable adaptations."
+  },
+  "socraticQuestions": [
+    "Why is it considered better to ask for forgiveness than permission (EAFP) rather than checking conditions before acting (LBYL)?",
+    "What is the philosophical difference between a ValueError and an IOError — between semantic and physical failure?",
+    "Can exceptions ever be used as a control flow mechanism, and what are the trade-offs of doing so?"
+  ]
+}

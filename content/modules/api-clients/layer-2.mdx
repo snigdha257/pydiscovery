@@ -1,0 +1,89 @@
+# Layer 2 — api-clients
+
+## How It Actually Works
+HTTP clients manage the lifecycle of requests: session management (connection pooling for performance), retry logic (with exponential backoff for transient failures), authentication (refresh token flows), and rate limiting (respecting Retry-After headers). The `requests` Session object maintains a connection pool, reusing TCP connections across requests for efficiency.
+
+Error handling follows a pattern: retry on 5xx (server errors) and connection errors; don't retry on 4xx (client errors, except 429 Too Many Requests).
+
+## Code Examples with Output
+
+```python
+import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
+import time
+
+# Session with retry strategy
+def create_session_with_retries(total=3, backoff_factor=0.5):
+    session = requests.Session()
+    retry_strategy = Retry(
+        total=total,
+        backoff_factor=backoff_factor,
+        status_forcelist=[429, 500, 502, 503, 504],
+        allowed_methods=["HEAD", "GET", "PUT", "DELETE", "OPTIONS", "TRACE"],
+    )
+    adapter = HTTPAdapter(max_retries=retry_strategy)
+    session.mount("http://", adapter)
+    session.mount("https://", adapter)
+    return session
+
+# Authentication patterns
+class BearerAuth(requests.auth.AuthBase):
+    def __init__(self, token):
+        self.token = token
+    
+    def __call__(self, r):
+        r.headers["Authorization"] = f"Bearer {self.token}"
+        return r
+
+# Using auth
+session = create_session_with_retries()
+response = session.get(
+    "https://api.github.com/user",
+    auth=BearerAuth("my_token")
+)
+
+# Handling pagination
+def fetch_all_pages(endpoint):
+    items = []
+    page = 1
+    while True:
+        response = session.get(f"{endpoint}?page={page}&per_page=100")
+        response.raise_for_status()
+        data = response.json()
+        if not data:
+            break
+        items.extend(data)
+        page += 1
+    return items
+
+# Exponential backoff implementation
+def fetch_with_backoff(url, max_retries=5):
+    for attempt in range(max_retries):
+        try:
+            response = requests.get(url, timeout=10)
+            response.raise_for_status()
+            return response
+        except (ConnectionError, Timeout) as e:
+            if attempt == max_retries - 1:
+                raise
+            wait = 2 ** attempt
+            time.sleep(wait)
+```
+
+## Common Patterns
+- **Circuit breaker**: After N failures, open the circuit and fast-fail without making requests.
+- **Request/response middleware**: Hooks that transform requests or responses (logging, auth injection).
+- **Pagination**: Cursor-based (page token) vs offset-based (page number).
+
+## Edge Cases
+- **Connection pooling**: Session reuse is essential — creating a new session per request loses connection reuse benefits.
+- **Streaming responses**: `response.iter_content()` for large downloads without loading full body.
+- **Timeout configuration**: Always set both connect and read timeouts.
+
+## Reflection Prompts
+- What is exponential backoff and why is jitter (randomisation) added to prevent thundering herd?
+- How does connection pooling in requests.Session improve performance?
+- When would you prefer cursor-based pagination over offset-based?
+---
+*Layer 2 established: Session management, retry strategies, auth patterns, backoff, pagination.*

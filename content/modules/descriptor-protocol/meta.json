@@ -1,0 +1,40 @@
+{
+  "moduleId": "descriptor-protocol",
+  "tier": 5,
+  "title": "Descriptor Protocol: The Machinery of Attribute Access",
+  "philosophyAnchor": {
+    "thinker": "Gottfried Wilhelm Leibniz",
+    "work": "Calculus Ratiocinator",
+    "year": 1650,
+    "connection": "Leibniz envisioned a 'calculus ratiocinator' — a systematic method of symbolic computation that could settle any dispute through calculation. The descriptor protocol is Python's most concrete realisation of this vision: a systematic protocol governing how attribute access is computed, letting programmers replace simple lookups with arbitrary calculation.",
+    "layerIntroduced": "layer1"
+  },
+  "bloomLevels": [
+    4,
+    5,
+    6
+  ],
+  "vygotskyZone": {
+    "min": 3,
+    "max": 5
+  },
+  "prerequisiteModules": [
+    "oop-deep-dive"
+  ],
+  "estimatedDurationMinutes": {
+    "layer1": 40,
+    "layer2": 60,
+    "layer3": 90
+  },
+  "spacedReviewTriggerDays": 21,
+  "themeVariants": {
+    "turing": "Descriptors as the lookup algorithm of attribute access — the mechanism that translates 'get the value of x' into a sequence of computational steps.",
+    "feynman": "Intermediate measurements in quantum mechanics: just as measurement changes quantum state, attribute access through descriptors can transform objects.",
+    "darwin": "Descriptors as phenotypic plasticity: the same genetic makeup producing different traits depending on environmental conditions."
+  },
+  "socraticQuestions": [
+    "What is the difference between a data descriptor and a non-data descriptor in Python, and why does this distinction affect override behaviour?",
+    "How do property(), staticmethod(), and classmethod() all use the descriptor protocol internally?",
+    "When does the descriptor __get__ method receive None as the owner, and what does this tell us about unbound method access?"
+  ]
+}

@@ -1,0 +1,50 @@
+# Layer 1 — numpy-essentials
+
+## Concept Framing
+NumPy is Python's fundamental library for numerical computing — providing efficient array operations that bypass Python's per-element overhead. Where a Python list stores each element as a separate Python object (slow, high memory), a NumPy array stores all elements contiguously in memory as raw values (fast, low memory). This makes NumPy the foundation for scientific computing in Python.
+
+## Concrete Familiar Analogies
+- **A freight train vs individual trucks**: A freight train (NumPy array) moves many containers at once along one track; individual trucks (Python lists) each have their own engine and driver. The train is far more efficient for bulk transport.
+- **A spreadsheet column vs scattered cells**: A NumPy array is like a column in a spreadsheet — all cells are the same type, stored consecutively. A Python list is like cells scattered across different sheets.
+- **A vector in physics**: Treating a whole vector as a single mathematical entity rather than adding components one by one — NumPy enables whole-array operations.
+
+## Key Vocabulary
+- **ndarray**: NumPy's N-dimensional array — a homogeneous collection of elements, all of the same type, indexed by a tuple of integers.
+- **Vectorisation**: Writing operations that apply to entire arrays at once, rather than element-by-element loops.
+- **Broadcasting**: NumPy's rule for applying operations between arrays of different shapes — automatically expanding dimensions of size 1.
+- **dtype**: The data type of elements in an array — `int32`, `float64`, `bool`, etc.
+- **ufunc**: Universal function — a NumPy function that operates element-wise on arrays, e.g., `np.sin`, `np.add`.
+
+## Engagement Prompt
+Compare performance: create a Python list `py_list = list(range(1000000))` and a NumPy array `np_arr = np.arange(1000000)`. Now compute `sum(py_list)` vs `np_arr.sum()`. What about `[x**2 for x in py_list]` vs `np_arr ** 2`? What does the time difference tell you about NumPy's efficiency?
+
+## Brief Worked Example
+
+```python
+import numpy as np
+
+# Creating arrays
+arr = np.array([1, 2, 3, 4, 5])
+zeros = np.zeros(10)
+range_arr = np.arange(0, 10, 2)       # [0, 2, 4, 6, 8]
+linspace = np.linspace(0, 1, 5)        # [0., 0.25, 0.5, 0.75, 1.]
+
+# Vectorised operations — apply to entire array at once
+arr = np.array([1, 2, 3, 4, 5])
+print(arr * 2)        # [2, 4, 6, 8, 10]
+print(arr ** 2)       # [1, 4, 9, 16, 25]
+print(np.sqrt(arr))   # [1.0, 1.414, 1.732, 2.0, 2.236]
+
+# Broadcasting
+a = np.array([[1, 2, 3], [4, 5, 6]])  # shape (2, 3)
+b = np.array([10, 20, 30])
+print(a + b)  # [[11, 22, 33], [14, 25, 36]] — b broadcast across rows
+
+# Indexing and slicing
+arr = np.arange(10)  # [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+print(arr[2:7:2])    # [2, 4, 6] — start:stop:step
+print(arr[arr > 5])  # [6, 7, 8, 9] — boolean indexing
+```
+
+---
+*Layer 1 established: ndarray, vectorisation, broadcasting, ufuncs, indexing.*

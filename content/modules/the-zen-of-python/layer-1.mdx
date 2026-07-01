@@ -1,0 +1,58 @@
+# Layer 1 — the-zen-of-python
+
+## The Zen of Python: A First Look
+
+Type `import this` into any Python REPL. You will see a short poem — 19 aphorisms that describe Python's design philosophy. These are not rules handed down from on high; they are distillations of what experienced programmers have found works.
+
+Run it now:
+
+```python
+>>> import this
+```
+
+The Zen begins: **Beautiful is better than ugly. Explicit is better than implicit. Simple is better than complex.**
+
+## What This Means at the Surface
+
+At the surface, the Zen of Python is about how code *looks*. Readability is not accidental — it is designed into the language syntax and culture. Python enforces indentation; it has no `{}` or `begin/end` delimiters. This makes every Python program look somewhat similar to every other Python program, which means any Python programmer can read any Python code more easily than, say, any C programmer can read any other C programmer's code.
+
+Consider two ways to sum a list:
+
+```python
+# Approach A — implicit, compact
+total = sum(nums)
+
+# Approach B — explicit, verbose
+total = 0
+for n in nums:
+    total += n
+```
+
+Both are correct. The Zen would nudge you toward Approach A because it names the intent (summation) directly rather than spelling out the mechanical process. But if Approach B made the intent clearer in context — say, inside a function that also tracks min and max — then the verbose form might be the more *Pythonic* choice.
+
+## Ockham's Razor in Code
+
+William of Ockham (c. 1320) proposed that when multiple explanations exist, the simplest is usually correct: *entia non sunt multiplicanda praeter necessitatem* — entities must not be multiplied beyond necessity.
+
+Applied to code:
+
+- Don't add a class when a function suffices
+- Don't add a framework when a standard library module covers the use case
+- Don't add abstraction layers "for future flexibility" you don't yet need
+
+This is not a call to lazy coding. It is a call to *responsibility* — each design element you add carries a cost in understanding and maintenance. The question is always: does this element pull its weight?
+
+## A First Principle
+
+Python's designers made a bet: that most of the time, the *obvious* solution and the *correct* solution are the same thing, or close enough. The Zen is an articulation of that bet.
+
+When you write Python, you inherit this bet. Your job is to write code that a sleep-deprived colleague at 11pm can understand — not because they are unintelligent, but because clarity is a form of respect for the reader.
+
+## Reflection Prompts
+
+- Think of a piece of code you wrote that you now find hard to read. What would the Zen of Python say about it?
+- When is "complex" actually necessary? Can you find an example where the simple solution fails?
+
+---
+
+*Layer 1 established: the Zen as aesthetic and ethical commitment to simplicity.*

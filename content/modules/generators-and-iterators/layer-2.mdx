@@ -1,0 +1,156 @@
+# Layer 2 — generators-and-iterators
+
+## Generator State: What Is Actually Saved
+
+When a generator yields, it **pauses** — saving its complete execution state:
+
+```python
+def running_stats():
+    """Track sum and count across an arbitrary number of values."""
+    total = 0
+    count = 0
+    while True:
+        value = yield  # Receive a value from the caller
+        total += value
+        count += 1
+        yield total, count, total / count  # Send stats back to caller
+
+stats = running_stats()
+next(stats)  # Prime the generator — advance to first yield
+stats.send(10)  # 10, 1, 10.0
+stats.send(20)  # 30, 2, 15.0
+stats.send(5)   # 35, 3, 11.67
+```
+
+Between `yield` calls, the generator's state (local variables, instruction pointer, stack) is preserved entirely in memory. This is what allows it to resume exactly where it left off.
+
+## The `send()` Method: Two-Way Communication
+
+Generators normally yield values *to* the caller. `gen.send(value)` does the opposite — it sends a value *into* the generator, which receives it as the result of the `yield` expression:
+
+```python
+def echo():
+    while True:
+        received = yield  # Pauses here, receives value from send()
+        yield received    # Sends it back
+
+g = echo()
+next(g)  # Prime
+print(g.send("hello"))  # 'hello'
+print(g.send("world"))  # 'world'
+```
+
+This is the mechanism behind Python's **asynchronous programming** (`async/await`) — the `await` expression inside an `async def` function is implemented via `gen.send()`.
+
+## `throw()` and `close()`: Exception Handling in Generators
+
+Generators can receive exceptions thrown into them:
+
+```python
+def fragile():
+    try:
+        yield 1
+        yield 2
+    except ValueError:
+        yield "caught ValueError"
+        yield 3
+
+g = fragile()
+print(next(g))  # 1
+print(g.throw(ValueError))  # 'caught ValueError' — exception caught inside generator
+print(next(g))  # 3
+```
+
+`gen.close()` raises `GeneratorExit` at the current yield point — the generator can catch it or let it propagate, but after `close()` the generator is exhausted.
+
+## Infinite Generators: The Power of Lazy Sequences
+
+The classic example is the Fibonacci sequence:
+
+```python
+def fibonacci():
+    a, b = 0, 1
+    while True:
+        yield a
+        a, b = b, a + b
+
+# First 10 Fibonacci numbers — constant memory
+for i, fib_num in enumerate(fibonacci()):
+    print(fib_num)
+    if i >= 9:
+        break
+```
+
+Without generators, producing the first 10 Fibonacci numbers would require either a list of all previous values or recomputation from scratch on each step. With the generator, only the current `a, b` state is stored.
+
+## Chaining Generators: Pipeline Pattern
+
+Generators compose naturally into **pipelines** — each stage processes one item at a time, passing it to the next:
+
+```python
+def read_lines(filename):
+    """Stage 1: yield one line at a time."""
+    with open(filename) as f:
+        for line in f:
+            yield line.rstrip()
+
+def grep(lines, pattern):
+    """Stage 2: yield only matching lines."""
+    for line in lines:
+        if pattern in line:
+            yield line
+
+def upper(lines):
+    """Stage 3: uppercase matching lines."""
+    for line in lines:
+        yield line.upper()
+
+# Build the pipeline — no files are opened yet, no lines read yet
+lines = read_lines("app.log")
+matches = grep(lines, "ERROR")
+results = upper(matches)
+
+# Now consume — each stage activates lazily
+for result in results:
+    print(result)
+```
+
+At any given moment, only one line is in memory. This is the **iterator pipeline pattern** — the foundation of efficient streaming data processing in Python.
+
+## `itertools`: The Generator Library
+
+Python's `itertools` module provides building blocks for generators:
+
+```python
+import itertools
+
+# count(start, step) — infinite arithmetic sequence
+for i in itertools.islice(itertools.count(0, 10), 5):
+    print(i)  # 0, 10, 20, 30, 40
+
+# cycle(iterable) — infinite repetition
+colors = itertools.cycle(["red", "green", "blue"])
+
+# chain(*iterables) — concatenate sequences
+combined = list(itertools.chain([1, 2], ["a", "b"]))  # [1, 2, 'a', 'b']
+
+# islice(iterable, start, stop, step) — slice without indices
+evens = itertools.islice(itertools.count(0), 0, 10, 2)  # 0, 2, 4, 6, 8
+
+# compress(data, selectors) — filter by corresponding selectors
+letters = list(itertools.compress("ABCDEF", [1,0,1,0,1,0]))  # A, C, E
+
+# takewhile / dropwhile — conditional slicing
+from itertools import takewhile, dropwhile
+nums = itertools.count(1)
+positive = takewhile(lambda x: x < 5, nums)  # 1, 2, 3, 4
+```
+
+## Reflection Prompts
+
+- In `running_stats()` above, why do we call `next(stats)` twice per data point (once to send the value, once to retrieve the stats)?
+- What is the difference between `gen.throw(ValueError)` and `gen.throw(ValueError, traceback)`? When would you use each?
+
+---
+
+*Layer 2 established: generator state preservation, send(), throw()/close(), infinite generators, generator pipelines, itertools library.*

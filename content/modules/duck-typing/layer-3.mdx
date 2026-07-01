@@ -1,0 +1,197 @@
+# Layer 3 — duck-typing
+
+## Philosophical / Historical Connection
+
+Aristotle's *Categories* attempted to classify all beings by their essential properties — what makes a thing *what it is*, independent of its relations to other things. This essentialist project dominated Western philosophy for two millennia. Duck typing is the radical inversion of this project: rather than asking "what is this?" it asks "what does this *do*?" An object's type is not its category but its behaviour, not its essence but its capacity.
+
+This inversion has profound consequences. In Aristotelian classification, a wooden table and a plastic table are different categories of thing. In duck typing, they are equivalent if they both support the same operations. The question is never "what are you made of?" but "what can you do?" This is a profoundly pragmatic philosophy — it cares about utility, not essence.
+
+## Real-World Applications
+
+Duck typing in Python is embodied in *protocols* — informal interfaces defined by the methods an object supports, not by explicit declaration:
+
+```python
+from collections.abc import Iterator, Iterable, Sized, Sequence
+from typing import Protocol, runtime_checkable
+import io
+
+# The iteration protocol: __iter__ + __next__
+class Counter:
+    """Anything with __iter__ can be used in for loops."""
+    def __init__(self, n: int):
+        self.n = n
+        self.current = 0
+    
+    def __iter__(self):
+        return self
+    
+    def __next__(self):
+        if self.current >= self.n:
+            raise StopIteration
+        result = self.current
+        self.current += 1
+        return result
+
+# Use it in a for loop — duck typing in action
+for i in Counter(5):
+    print(i)
+
+# The context manager protocol: __enter__ + __exit__
+class Indenter:
+    """Indented output context manager — demonstrates protocol composition."""
+    def __init__(self):
+        self.depth = 0
+        self._indent = "  "
+    
+    def __enter__(self):
+        self.depth += 1
+        return self
+    
+    def __exit__(self, *args):
+        self.depth -= 1
+        return False
+
+# Protocol as explicit interface — checked at runtime with @runtime_checkable
+@runtime_checkable
+class Readable(Protocol):
+    """A protocol for things that can be read from."""
+    def read(self, n: int = ...) -> str: ...
+
+@runtime_checkable  
+class Writable(Protocol):
+    """A protocol for things that can be written to."""
+    def write(self, s: str) -> int: ...
+
+# Demonstrating protocol conformance
+f = io.StringIO()
+print(isinstance(f, Readable))   # True — StringIO has read()
+print(isinstance(f, Writable))   # True — StringIO has write()
+print(isinstance("hello", Writable))  # False — str has write() but it's different signature
+
+# Duck typing in action: any two objects that share protocol can be used interchangeably
+def copy_stream(source: Readable, dest: Writable, chunk_size: int = 1024) -> int:
+    """Copy from any Readable to any Writable — duck typing eliminates type coupling."""
+    total = 0
+    while True:
+        chunk = source.read(chunk_size)
+        if not chunk:
+            break
+        n = dest.write(chunk)
+        total += n
+    return total
+
+from io import StringIO
+src = StringIO("hello world")
+dst = StringIO()
+bytes_copied = copy_stream(src, dst)
+print(f"Copied {bytes_copied} bytes: {dst.getvalue()!r}")
+```
+
+The `@runtime_checkable` decorator (from `typing`) is the bridge between duck typing's philosophy and explicit type checking: it allows `isinstance()` checks against protocol types, so you can say "I don't care what type this is, as long as it supports the `read()` method" without giving up static type checking for other purposes.
+
+## Why It Matters
+
+Duck typing's philosophical inversion from "what are you?" to "what can you do?" has profound practical consequences. It enables *polymorphism without inheritance* — you don't need a shared parent class to write code that operates on many types, only a shared protocol. This makes Python's type system dramatically more flexible than languages that require explicit type hierarchies.
+
+The danger is the same as any philosophy that denies essential categories: you can miss important disanalogies. Two objects that share an operation name may implement it in subtly incompatible ways. A `read()` that blocks indefinitely and a `read()` that times out after one second are both "readable" by the protocol, but they behave very differently in practice. Duck typing is powerful but requires discipline — you must know the full semantics of an operation, not just its name.
+
+## Advanced Patterns
+
+```python
+from typing import TypeVar, Generic, Protocol, Iterator
+from collections.abc import Iterable
+import re
+
+# Generic protocols — define protocols with type variables
+T = TypeVar('T')
+
+class Aggregator(Protocol[T]):
+    """A protocol for things that can aggregate values of type T."""
+    def add(self, value: T) -> None: ...
+    def result(self) -> T: ...
+
+class ListAggregator:
+    def __init__(self):
+        self.items: list = []
+    
+    def add(self, value):
+        self.items.append(value)
+    
+    def result(self) -> list:
+        return self.items
+
+class CounterAggregator:
+    def __init__(self):
+        self.count = 0
+    
+    def add(self, value) -> None:
+        self.count += 1
+    
+    def result(self) -> int:
+        return self.count
+
+# Both satisfy the Aggregator protocol
+def aggregate_all(aggregator: Aggregator, items: Iterable) -> Aggregator:
+    for item in items:
+        aggregator.add(item)
+    return aggregator
+
+result = aggregate_all(ListAggregator(), [1, 2, 3])
+print(f"List result: {result.result()}")  # [1, 2, 3]
+
+result = aggregate_all(CounterAggregator(), ["a", "bb", "ccc", "dddd"])
+print(f"Count result: {result.result()}")  # 4
+
+# Using duck typing to build a text processing pipeline
+class TextProcessor:
+    """A pipeline of text transformations — each stage duck-types as a transform."""
+    
+    def __init__(self):
+        self.stages: list[callable] = []
+    
+    def add_stage(self, stage: callable) -> "TextProcessor":
+        self.stages.append(stage)
+        return self  # Method chaining
+    
+    def process(self, text: str) -> str:
+        result = text
+        for stage in self.stages:
+            result = stage(result)
+        return result
+
+def lowercase(text: str) -> str:
+    return text.lower()
+
+def remove_punctuation(text: str) -> str:
+    return re.sub(r'[^\w\s]', '', text)
+
+def tokenize(text: str) -> list[str]:
+    return text.split()
+
+def unique_tokens(text_or_tokens) -> str | list[str]:
+    if isinstance(text_or_tokens, str):
+        return text_or_tokens  # Pass through if not yet tokenized
+    return sorted(set(text_or_tokens))
+
+pipeline = (TextProcessor()
+    .add_stage(lowercase)
+    .add_stage(remove_punctuation)
+    .add_stage(tokenize)
+    .add_stage(unique_tokens))
+
+text = "Hello, world! Hello, WORLD, world."
+result = pipeline.process(text)
+print(f"Pipeline result: {result}")
+# Output: ['hello', 'world']
+```
+
+The text processing pipeline demonstrates duck typing at its most powerful: each stage is a callable that accepts a string or list and returns a transformed value. No base class, no interface declaration — just the shared callable protocol. The pipeline works with any transformation functions that conform to the implicit interface (accept one argument, return one value).
+
+## Reflection Prompts
+
+- Aristotle's essentialism asked: "what is this thing, fundamentally?" Duck typing asks: "what can this thing do?" What are the failure modes of each approach? When does duck typing miss important distinctions that essential categories would catch?
+- A protocol is an *implicit* interface — there is no declaration that an object implements it, it simply happens to have the right methods. What are the advantages and dangers of implicit versus explicit interfaces? Does `@runtime_checkable` change this equation?
+- The text processing pipeline treats functions as stages. In what sense is this duck typing, and in what sense is it something else entirely (composition, functional programming, etc.)?
+
+---
+*Layer 3 established: implications, extensions, theoretical foundations.*
