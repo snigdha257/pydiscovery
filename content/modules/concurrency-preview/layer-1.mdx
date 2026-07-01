@@ -1,0 +1,67 @@
+# Layer 1 — concurrency-preview
+
+## What It Means
+
+Concurrency is about dealing with lots of things at once — not necessarily doing them simultaneously, but managing the ordering so that waiting isn't wasted. When a web server handles 10,000 requests, the ones waiting on a database query don't block the ones that can be served immediately. Concurrency is the art of structuring a program so that the work is interleaved intelligently.
+
+Python gives you several tools for this, each with different tradeoffs. This module previews them all so you know what exists before diving deep into any one.
+
+## The Core Problem
+
+```python
+# Sequential: each download waits for the previous to finish
+import urllib.request
+
+data = []
+for url in urls:
+    data.append(urllib.request.urlopen(url).read())  # blocking
+```
+
+```python
+# Concurrent: downloads overlap — total time ≈ slowest single request
+import concurrent.futures
+
+with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
+    futures = [executor.submit(urllib.request.urlopen, url) for url in urls]
+    data = [f.result() for f in futures]  # results arrive as they complete
+```
+
+## What You'll Learn
+
+- How Python's GIL affects threading vs multiprocessing
+- When to reach for threads (I/O-bound) vs processes (CPU-bound)
+- The difference between concurrency (interleaving) and parallelism (simultaneous)
+- Why async/await lets you handle thousands of connections in one thread
+
+## Common Misconceptions
+
+**"More threads = faster"** — For CPU-bound work in Python, threads can actually *slow* you down due to GIL contention. For I/O-bound work, threads help because the GIL is released during I/O waits.
+
+**"Async is always faster"** — Async adds overhead and complexity. It only helps when you have many I/O operations that can overlap. A script that processes one file at a time won't benefit from being async.
+
+## A Simple Demo
+
+```python
+import asyncio
+
+async def fetch(url):
+    async with asyncio.timeout(10):
+        return await asyncio.get_event_loop().run_in_executor(
+            None, urllib.request.urlopen, url
+        )
+
+async def main(urls):
+    return await asyncio.gather(*[fetch(url) for url in urls])
+
+data = asyncio.run(main(urls))
+```
+
+## Reflection Prompts
+
+- Why does reading a file from disk take the same time whether you use one thread or ten?
+- If you could only use one tool for all concurrency problems, which would you choose — threads, processes, or async? What would you sacrifice?
+- Concurrency Preview sets up three deeper modules: threading, asyncio, and multiprocessing. Which one scares you most? That's probably where you need the most practice.
+
+---
+
+*Layer 1 established: the problem of concurrency, why it matters, and Python's three approaches.*

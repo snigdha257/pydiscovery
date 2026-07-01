@@ -1,0 +1,18 @@
+{
+  "moduleId": "concurrency-preview",
+  "title": "Concurrency Preview",
+  "description": "A bird's-eye view of Python's three concurrency models: threading, multiprocessing, and asyncio — when to use each and why the GIL changes everything.",
+  "tier": 1,
+  "topic": "concurrency",
+  "vygotskyZone": "inner",
+  "tags": ["concurrency", "threading", "async", "multiprocessing", "GIL"],
+  "philosophyAnchor": {
+    "thinker": "Edsger Dijkstra",
+    "work": "Cooperating Sequential Processes",
+    "core_idea": "Sequential processes that cooperate are more powerful than sequential processes that compete."
+  },
+  "layer3Concept": "The nature of simultaneity: concurrency as interleaving, parallelism as simultaneous execution, and why the GIL makes Python's threading a nuanced tool.",
+  "prerequisites": [],
+  "position": 0,
+  "yearNormalized": 2024
+}

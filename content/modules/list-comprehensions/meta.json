@@ -1,0 +1,18 @@
+{
+  "moduleId": "list-comprehensions",
+  "title": "List Comprehensions",
+  "description": "From loops to expressions: learning to read and write comprehensions fluently, and knowing when a loop is the clearer choice.",
+  "tier": 1,
+  "topic": "python-basics",
+  "vygotskyZone": "inner",
+  "tags": ["comprehensions", "functional", "declarative", "lists"],
+  "philosophyAnchor": {
+    "thinker": "Gottfried Wilhelm Leibniz",
+    "work": "Characteristica Universalis",
+    "core_idea": "A universal symbolic language can represent all thought with precision enough to eliminate ambiguity and enable mechanical reasoning."
+  },
+  "layer3Concept": "Leibniz's characteristica universalis and the compression of intent into notation — what is lost and what is gained when we express transformations as comprehensions rather than loops.",
+  "prerequisites": ["lists-and-tuples"],
+  "position": 5,
+  "yearNormalized": 2024
+}

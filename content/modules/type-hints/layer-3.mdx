@@ -1,0 +1,75 @@
+# Layer 3 — type-hints
+
+## Philosophical / Historical Connection
+
+Aristotle's *Categories* — his attempt to classify all things that exist — finds an unexpected echo in Python's type system. Just as Aristotle asked "what *kind* of thing is this?" and built a hierarchy from substance to accident, Python's type annotations ask the same question about values. The philosophical parallel runs deep: both systems attempt to impose rational order on the flux of experience, to find the invariant structure beneath the particular instance.
+
+Yet there is a crucial difference. Aristotle's categories were ontological claims about reality; Python's type hints are epistemic claims about programmer intent. They don't change what a value *is* — they declare what a programmer *believes* it should be. This gap between declaration and reality is where type theory lives.
+
+## Real-World Applications
+
+- **API contracts** — FastAPI uses hints to generate OpenAPI specs automatically
+- **Refactoring safety** — renaming a parameter is a single search-and-replace, caught by the type checker
+- **IDE support** — autocomplete, go-to-definition, inline error markers all flow from type info
+- **Runtime enforcement** — `beartype` turns static annotations into runtime contracts
+
+## Why It Matters
+
+Python's dynamic nature is both its greatest strength and its Achilles heel. Duck typing gives you flexibility but lets bugs slip through that a compiler would catch. Type hints are Python's negotiated answer: opt-in static analysis without surrendering the dynamism that makes Python expressive.
+
+## Advanced Patterns
+
+### Structural subtyping with Protocols:
+
+```python
+from typing import Protocol, runtime_checkable
+
+@runtime_checkable
+class Closable(Protocol):
+    def close(self) -> None: ...
+
+class Resource:
+    def close(self) -> None:
+        print("closing")
+
+r = Resource()
+print(isinstance(r, Closable))  # True — no explicit inheritance needed
+```
+
+### TypeVar variance:
+
+```python
+from typing import TypeVar, Generic
+
+T = TypeVar('T')
+
+# Invariant by default: List[Dog] is NOT a subtype of List[Animal]
+# Covariant (T_co): Iterable[Dog] IS a subtype of Iterable[Animal]
+# Contravariant: Callable[[Animal]] IS a subtype of Callable[[Dog]]
+```
+
+### Generic variance cont'd:
+
+```python
+from typing import Callable
+
+# Contravariant parameter: a function that accepts any Animal can safely
+# be used where a function accepting only Dog is expected
+def process_animal(f: Callable[[str], None]) -> None:  # str=Animal here
+    f("generic animal")
+
+def bark(dog: str) -> None:
+    print(f"{dog} says woof")
+
+process_animal(bark)  # valid: str -> None is subtype of str -> None
+```
+
+## Reflection Prompts
+
+- Aristotle believed every object belongs to exactly one category. Can a Python value satisfy multiple types simultaneously?
+- If type hints are claims about programmer intent, what does it mean when those claims are violated — a bug in the code, or a bug in the hint itself?
+- `beartype` enforces types at runtime. Is this closer to Aristotle's ontological commitment, or does it still leave a gap between declaration and reality?
+
+---
+
+*Layer 3 established: type theory, variance, Protocols, and the philosophical roots of the type/value distinction.*

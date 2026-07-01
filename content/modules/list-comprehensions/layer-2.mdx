@@ -1,0 +1,95 @@
+# Layer 2 — list-comprehensions
+
+## How It Actually Works
+
+A list comprehension is syntactic sugar over a specific pattern of loop + append. CPython compiles it to bytecode that creates a list, iterates, evaluates the expression, and appends — but the list is allocated in a single operation with known size, making it more efficient than repeated `.append()` calls for large collections.
+
+```python
+# The comprehension:
+squares = [x ** 2 for x in range(10)]
+
+# Is roughly equivalent to:
+squares = []
+for x in range(10):
+    squares.append(x ** 2)
+```
+
+The performance difference comes from `PyList_New()` + `PyList_SetItem()` vs `PyList_Append()` — the former pre-allocates the list size known from the iterator, while the latter may trigger reallocation.
+
+## Code Examples
+
+### Filtering with multiple conditions:
+
+```python
+numbers = range(1, 51)
+divisible = [n for n in numbers if n % 3 == 0 if n % 5 == 0]
+print(divisible)  # [15, 30, 45]
+```
+
+### Transform + filter combined:
+
+```python
+words = ["apple", "banana", "cherry", "date", "elderberry"]
+long_words = [w.upper() for w in words if len(w) > 5]
+print(long_words)  # ['BANANA', 'CHERRY', 'ELDERBERRY']
+```
+
+### If-else vs filter-if:
+
+```python
+# Filter-if (the 'if' at the end filters elements OUT):
+[x for x in range(10) if x % 2 == 0]     # [0, 2, 4, 6, 8]
+
+# If-else (the 'if-else' is part of the expression, no elements excluded):
+[x if x % 2 == 0 else -x for x in range(10)]  # [0, -1, 2, -3, 4, -5, 6, -7, 8, -9]
+```
+
+### Nested comprehensions — common patterns:
+
+```python
+# Transpose a matrix (swap rows and columns):
+matrix = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+transposed = [[row[i] for row in matrix] for i in range(3)]
+print(transposed)  # [[1, 4, 7], [2, 5, 8], [3, 6, 9]]
+
+# Cartesian product:
+colors = ["red", "green"]
+sizes = ["S", "M", "L"]
+combos = [f"{c}-{s}" for c in colors for s in sizes]
+print(combos)  # ['red-S', 'red-M', 'red-L', 'green-S', 'green-M', 'green-L']
+```
+
+### Dict and set comprehensions:
+
+```python
+# Set comprehension — unique word lengths
+words = ["apple", "banana", "cherry", "date", "elderberry"]
+lengths = {len(w) for w in words}
+print(lengths)  # {5, 6, 11}
+
+# Dict comprehension — word length lookup
+word_lengths = {w: len(w) for w in words}
+print(word_lengths)  # {'apple': 5, 'banana': 6, 'cherry': 6, 'date': 4, 'elderberry': 11}
+```
+
+## Common Patterns
+
+- **Deduplication**: `{x for x in sequence}` (set comp) or `dict.fromkeys(seq).keys()`
+- **Flattening**: `[x for sublist in nested for x in sublist]`
+- **Conditional transform**: `[f(x) if condition(x) else g(x) for x in seq]`
+- **Key-based grouping**: `{k: [v for v in vs if v.k == k] for k in set(v.k for v in vs)}`
+
+## Edge Cases
+
+- **Side effects in the expression**: `[random.random() for _ in range(5)]` gives 5 different values — `_` signals "unused loop variable"
+- **Large comprehensions**: a list comprehension materializes the entire list in memory. For truly large or infinite sequences, use a generator expression: `(x ** 2 for x in range(10**10))`
+- **Leaking the loop variable**: unlike a `for` loop, the loop variable in a comprehension does NOT leak in Python 3
+
+## Reflection Prompts
+
+- Draw the bytecode difference between `[x for x in range(1000)]` and `result = []\nfor x in range(1000): result.append(x)`. Which is more efficient and why?
+- When is a comprehension's conciseness a liability — when does brevity obscure rather than illuminate?
+
+---
+
+*Layer 2 established: mechanism, performance, common patterns, and edge cases.*

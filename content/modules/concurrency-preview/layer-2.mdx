@@ -1,0 +1,91 @@
+# Layer 2 — concurrency-preview
+
+## How It Actually Works
+
+Python's concurrency story hinges on one fact: the Global Interpreter Lock (GIL). Only one thread can execute Python bytecode at a time. This seems like a dealbreaker for parallelism — and for CPU-bound work, it largely is. But the GIL is released during I/O operations, which means threading still helps when your bottleneck is waiting.
+
+**Threading** — good for I/O-bound tasks. The GIL is released while waiting, so threads can overlap their waits.
+
+**Multiprocessing** — bypasses the GIL entirely by using separate processes. Each process has its own Python interpreter and memory space. Good for CPU-bound work, but communication between processes is expensive.
+
+**Async** — single-threaded concurrency via an event loop. Instead of threads, you have coroutines that yield control when waiting. No GIL issues, but you must use async-compatible libraries.
+
+## Code Examples
+
+### ThreadPoolExecutor — I/O-bound:
+
+```python
+import concurrent.futures
+import urllib.request
+import time
+
+urls = [f"https://httpbin.org/delay/{i}" for i in range(5)]
+
+start = time.perf_counter()
+with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
+    futures = [executor.submit(urllib.request.urlopen, url) for url in urls]
+    results = [f.result() for f in futures]
+elapsed = time.perf_counter() - start
+print(f"Completed 5 requests in {elapsed:.2f}s")  # ≈ 5s total, not 25s
+```
+
+### ProcessPoolExecutor — CPU-bound:
+
+```python
+import concurrent.futures
+import math
+
+def is_prime(n):
+    if n < 2:
+        return False
+    for i in range(2, int(math.sqrt(n)) + 1):
+        if n % i == 0:
+            return False
+    return True
+
+numbers = [2_000_000_000 + i for i in range(100)]
+
+with concurrent.futures.ProcessPoolExecutor(max_workers=4) as executor:
+    results = list(executor.map(is_prime, numbers))
+```
+
+### Asyncio — high-concurrency I/O:
+
+```python
+import asyncio
+import aiohttp
+
+async def fetch(session, url):
+    async with session.get(url) as response:
+        return await response.text()
+
+async def main(urls):
+    async with aiohttp.ClientSession() as session:
+        tasks = [fetch(session, url) for url in urls]
+        return await asyncio.gather(*tasks)
+
+htmls = asyncio.run(main(urls))
+```
+
+## Common Patterns
+
+- **ThreadPoolExecutor with `map`** — simplest parallel iteration
+- **`asyncio.gather`** — run multiple coroutines concurrently, collect all results
+- **`concurrent.futures.as_completed`** — process results as they finish, not in submission order
+- **Semaphore** — limit concurrency to avoid overwhelming a resource
+
+## Edge Cases
+
+- **Deadlock**: two threads each holding a lock the other needs
+- **Race condition**: non-atomic read-modify-write (e.g., `x += 1` from two threads simultaneously)
+- **GIL contention**: too many threads doing CPU work can actually be slower than sequential
+- **Event loop blocking**: calling synchronous I/O in an async function blocks the entire loop
+
+## Reflection Prompts
+
+- You need to download 10,000 web pages. Which approach do you use, and why?
+- A thread and a process both represent "a thing happening simultaneously." What's the fundamental difference in what they share?
+
+---
+
+*Layer 2 established: threading, multiprocessing, and async — mechanism and tradeoffs.*

@@ -1,0 +1,59 @@
+# Layer 1 — list-comprehensions
+
+## What It Means
+
+A list comprehension is a concise way to build a list by applying an expression to every element of an iterable. Instead of:
+
+```python
+squares = []
+for x in range(10):
+    squares.append(x ** 2)
+```
+
+You write:
+
+```python
+squares = [x ** 2 for x in range(10)]
+```
+
+The same idea extends to dictionaries (`{k: v for k, v in items}`), sets (`{x for x in seq}`), and even generators (`(x for x in seq)`). Comprehensions are not loops — they're expressions that produce values by transforming or filtering data.
+
+## The Philosophy
+
+List comprehensions embody a declarative style: you say *what* you want, not *how* to get it. Compare the imperative loop (step-by-step instructions) with the comprehension (a description of the result). Good Python favours declarativity because it lets the reader understand the intent without tracing through control flow.
+
+## What You'll Learn
+
+- Basic list comprehension syntax: `[expr for item in iterable]`
+- Conditional filtering: `[expr for item in iterable if condition]`
+- Nested comprehensions for flattening
+- When to use a comprehension vs a loop (and when not to)
+
+## Common Misconceptions
+
+**"Comprehensions are always faster"** — For small data, a list comprehension is faster because it's optimized in CPython. For very large or complex operations, an explicit loop with descriptive variables can be clearer and sometimes faster due to less bytecode overhead.
+
+**"I should use comprehensions everywhere"** — If a comprehension becomes hard to read, split it into a loop. PEP 20 says "Readability counts." A 3-level nested comprehension is not readable.
+
+## A Simple Demo
+
+```python
+# Filter and transform
+names = ["Alice", "Bob", "CHARLIE", "diana"]
+loud_names = [n.upper() for n in names if len(n) > 3]
+print(loud_names)  # ['CHARLIE', 'DIANA']
+
+# Flatten a list of lists
+matrix = [[1, 2], [3, 4], [5, 6]]
+flat = [x for row in matrix for x in row]
+print(flat)  # [1, 2, 3, 4, 5, 6]
+```
+
+## Reflection Prompts
+
+- What's the difference between `[[x for x in row] for row in matrix]` and `[x for row in matrix for x in row]`? Draw it out.
+- A comprehension is a description of a result. When might a loop be a better description of the *process* needed to produce it?
+
+---
+
+*Layer 1 established: what comprehensions are, why they exist, and basic syntax.*
